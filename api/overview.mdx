@@ -1,0 +1,176 @@
+---
+title: "OpenEMR API overview — FHIR R4, REST, and Portal APIs"
+description: "Three API surfaces — FHIR R4, Standard REST, and Patient Portal — all secured with OAuth 2.0 and compliant with US Core 8.0 and SMART on FHIR v2.2.0."
+---
+
+OpenEMR provides three API surfaces for integrating healthcare applications: a FHIR R4 API for standards-based interoperability, a Standard REST API for OpenEMR-specific operations, and an experimental Patient Portal API for portal-facing apps. All three use OAuth 2.0 with OpenID Connect for authentication and require SSL/TLS.
+
+## API surfaces
+
+<CardGroup cols={3}>
+  <Card title="FHIR R4 API" icon="heart-pulse" href="/api/fhir/overview">
+    Standards-compliant HL7 FHIR R4 endpoints for clinical data. Required for ONC certification and SMART app integration.
+  </Card>
+  <Card title="Standard REST API" icon="plug" href="/api/standard/overview">
+    OpenEMR-specific REST endpoints for patients, encounters, appointments, billing, and more.
+  </Card>
+  <Card title="Patient Portal API" icon="user" href="/api/standard/overview">
+    Experimental endpoints scoped to a single patient's own data, used by the built-in patient portal.
+  </Card>
+</CardGroup>
+
+## Base URL patterns
+
+Each API surface has a distinct base path. Replace `{site}` with your site name (the default site is `default`).
+
+| API | Base path |
+|-----|-----------|
+| FHIR R4 | `https://{host}/apis/{site}/fhir` |
+| Standard REST | `https://{host}/apis/{site}/api` |
+| Patient Portal | `https://{host}/apis/{site}/portal` |
+
+**Example for a local development instance:**
+
+```
+https://localhost:9300/apis/default/fhir/Patient
+https://localhost:9300/apis/default/api/patient
+https://localhost:9300/apis/default/portal/patient
+```
+
+## Prerequisites
+
+Before making API calls you must configure your OpenEMR instance and register an OAuth2 client.
+
+<Steps>
+  <Step title="Configure SSL/TLS">
+    SSL/TLS is required for all OAuth2 and API operations. Ensure your server has a valid certificate configured.
+  </Step>
+  <Step title="Set the base URL">
+    Navigate to **Administration → Config → Connectors → Site Address (required for OAuth2 and FHIR)** and enter your installation root URL without a trailing slash.
+
+    ```
+    https://your-openemr.example.com
+    ```
+  </Step>
+  <Step title="Enable the APIs">
+    In **Administration → Config → Connectors**, enable the API services you need:
+
+    - **Enable OpenEMR Standard REST API** — activates `/api/` endpoints
+    - **Enable OpenEMR Standard FHIR REST API** — activates `/fhir/` endpoints
+    - **Enable OpenEMR Patient Portal REST API (EXPERIMENTAL)** — activates `/portal/` endpoints
+  </Step>
+  <Step title="Register your application">
+    Register an OAuth2 client to obtain credentials. See [Authentication](/api/authentication) for the full registration flow.
+  </Step>
+</Steps>
+
+## Standards and compliance
+
+OpenEMR's APIs are built on established healthcare interoperability standards.
+
+| Standard | Version | Description |
+|----------|---------|-------------|
+| HL7 FHIR | R4 (4.0.1) | Core resource model for clinical data exchange |
+| US Core | 8.0 IG | US-specific FHIR profiles and extensions |
+| SMART on FHIR | v2.2.0 | App launch framework and granular scopes |
+| OAuth 2.0 | RFC 6749 | Authorization framework |
+| OpenID Connect | 1.0 | Authentication layer on top of OAuth 2.0 |
+| ONC Cures Update | — | Information blocking compliance for US providers |
+
+<Note>
+US healthcare providers integrating with OpenEMR must handle Protected Health Information (PHI) in compliance with HIPAA. See the [ONC EHR Certification requirements](https://www.open-emr.org/wiki/index.php/OpenEMR_7.0.4_ONC_Ambulatory_EHR_Certification_Requirements) for certification obligations.
+</Note>
+
+## Choosing the right API
+
+Use this guide to select the right API surface for your integration.
+
+<Tabs>
+  <Tab title="Healthcare app (interoperability)">
+    Use the **FHIR R4 API** when:
+
+    - You are building an app that must interoperate with other EHR systems
+    - You need to comply with ONC information blocking rules
+    - You are integrating a SMART on FHIR app
+    - You require standard FHIR resource types (Patient, Observation, Condition, etc.)
+
+    **Start with:** [FHIR R4 API overview](/api/fhir/overview)
+  </Tab>
+  <Tab title="Custom OpenEMR integration">
+    Use the **Standard REST API** when:
+
+    - You are building a tightly coupled integration with OpenEMR-specific features
+    - You need access to OpenEMR objects not modeled in FHIR (e.g., custom forms, documents)
+    - You are building internal tooling for a single OpenEMR deployment
+
+    **Start with:** [Standard REST API overview](/api/standard/overview)
+  </Tab>
+  <Tab title="Patient-facing app">
+    Use the **Patient Portal API** when:
+
+    - Your app authenticates as a patient (not a practitioner)
+    - You are extending the OpenEMR patient portal
+    - You only need access to a single patient's own records
+
+    **Note:** This API is experimental. Use FHIR `patient/` scopes for production patient apps.
+  </Tab>
+  <Tab title="Backend / analytics">
+    Use the **FHIR R4 API with system scopes** when:
+
+    - You need access to all patients without user context
+    - You are running bulk data exports for population health analytics
+    - You are building a backend service using the client credentials grant
+
+    **Start with:** [Bulk export](/api/fhir/bulk-export)
+  </Tab>
+</Tabs>
+
+## Authentication flow summary
+
+All API calls require a Bearer token obtained through OAuth 2.0. The typical flow is:
+
+<Steps>
+  <Step title="Register your app">
+    `POST /oauth2/{site}/registration` with your app name, redirect URIs, and requested scopes.
+  </Step>
+  <Step title="Request authorization">
+    Redirect the user to `/oauth2/{site}/authorize` to log in and consent to the requested scopes.
+  </Step>
+  <Step title="Exchange code for token">
+    After the user approves, exchange the authorization code at `POST /oauth2/{site}/token` to receive an access token.
+  </Step>
+  <Step title="Call the API">
+    Include the access token as a Bearer token in the `Authorization` header of every API request.
+
+    ```bash
+    curl -X GET 'https://localhost:9300/apis/default/fhir/Patient' \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+    ```
+  </Step>
+</Steps>
+
+See [Authentication](/api/authentication) for the complete OAuth 2.0 guide including refresh tokens, PKCE, and asymmetric client authentication.
+
+## Multisite support
+
+OpenEMR supports multiple independent site installations under a single server. Include the site name in every API path:
+
+```
+/apis/{site}/fhir/Patient
+/apis/{site}/api/patient
+/oauth2/{site}/token
+```
+
+The default site name is `default`. Contact your OpenEMR administrator for the correct site name in a multisite deployment.
+
+## Interactive testing
+
+OpenEMR includes a Swagger UI for exploring endpoints interactively:
+
+```
+https://your-openemr-install/swagger/
+```
+
+<Tip>
+Use the Swagger UI to explore endpoints and test requests before writing integration code. You can authorize directly in the browser using your OAuth2 credentials.
+</Tip>

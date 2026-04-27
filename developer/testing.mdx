@@ -1,0 +1,181 @@
+---
+title: "Testing in OpenEMR: Unit, API, E2E, and Services"
+description: "How to run OpenEMR's PHPUnit and Jest test suites inside Docker, execute isolated tests on the host, and use PHPStan for static analysis."
+keywords: ["openemr testing", "phpunit", "jest", "phpstan", "e2e tests", "docker devtools"]
+---
+
+OpenEMR has four categories of automated tests: unit, API, end-to-end, and services. Most of these require a running database and execute inside the Docker development container via the built-in `devtools` script. A subset of tests are isolated — they require no database or Docker and run directly on the host.
+
+## Running tests in Docker
+
+All Docker-based test commands run from the `docker/development-easy/` directory with the stack running. Start the environment first if it is not already up:
+
+```bash
+cd docker/development-easy
+docker compose up --detach --wait
+```
+
+### Full test suite
+
+To run every test suite in sequence and clean up between runs:
+
+```bash
+docker compose exec openemr /root/devtools clean-sweep-tests
+```
+
+This is the command CI runs against pull requests. It resets the database to a clean state between suites so tests do not interfere with each other.
+
+### Individual test suites
+
+<Tabs>
+  <Tab title="Unit tests">
+    ```bash
+    docker compose exec openemr /root/devtools unit-test
+    ```
+
+    PHPUnit unit tests in `tests/Tests/Unit/`. These test individual classes and methods in isolation using mocks and stubs for external dependencies.
+  </Tab>
+  <Tab title="API tests">
+    ```bash
+    docker compose exec openemr /root/devtools api-test
+    ```
+
+    Integration tests for the REST and FHIR APIs. These send real HTTP requests to the running application and validate response structure and status codes.
+  </Tab>
+  <Tab title="End-to-end tests">
+    ```bash
+    docker compose exec openemr /root/devtools e2e-test
+    ```
+
+    Browser-based tests driven by Selenium. These test complete user workflows through the UI. The Selenium container must be running (it starts as part of the default `docker compose up`).
+  </Tab>
+  <Tab title="Services tests">
+    ```bash
+    docker compose exec openemr /root/devtools services-test
+    ```
+
+    Integration tests for the service layer. These exercise `OpenEMR\Services` classes against a real database without going through the HTTP stack.
+  </Tab>
+</Tabs>
+
+<Tip>
+Install [openemr-cmd](https://github.com/openemr/openemr-devops/tree/master/utilities/openemr-cmd) to use shorter aliases from any directory: `openemr-cmd ut` (unit), `openemr-cmd at` (api), `openemr-cmd et` (e2e). Run `openemr-cmd-h` to list all available commands.
+</Tip>
+
+## Isolated tests (no Docker required)
+
+Isolated tests have no database or network dependencies and run directly on the host wherever PHP is installed. They are fast enough to run before every commit.
+
+```bash
+composer phpunit-isolated
+```
+
+This suite includes:
+
+- **Validation and utility tests** — pure logic with no I/O
+- **Twig compilation tests** — verify every `.twig` file parses and references valid filters, functions, and tests
+- **Twig render tests** — render templates with known inputs and compare full HTML output to fixture files
+
+### Updating Twig render fixtures
+
+When you modify a Twig template that has render test coverage, regenerate the expected fixture files and review the diff before committing:
+
+```bash
+composer update-twig-fixtures
+```
+
+Fixture files live in `tests/Tests/Isolated/Common/Twig/fixtures/render/`. See the README in that directory for instructions on adding new test cases.
+
+## Static analysis with PHPStan
+
+PHPStan runs at level 10 (the maximum strictness) and is part of every CI check.
+
+```bash
+composer phpstan
+```
+
+<Warning>
+Always run PHPStan against the full codebase. Its type inference depends on global context. Running it on a subset of files produces unreliable results.
+</Warning>
+
+Key rules enforced by PHPStan:
+
+- **No bare `mixed`.** Enumerate types explicitly and narrow immediately with `is_string()`, `instanceof`, etc.
+- **No inline `@var` casts.** If PHPStan cannot infer a type, fix the source — do not annotate around it.
+- **No new baseline entries.** Fix the underlying type error. When editing a file, clear any existing baseline entries for that file.
+- **Exhaustive `match`.** Using `match` on an enum without a `default` branch is enforced — PHPStan verifies every case is handled.
+
+Custom project-specific rules live in `tests/PHPStan/Rules/` and enforce conventions such as forbidden global variable access and forbidden direct instantiation of certain classes.
+
+## JavaScript tests with Jest
+
+JavaScript unit tests use Jest 29:
+
+<CodeGroup>
+
+```bash Run all JS tests
+npx jest
+```
+
+```bash Watch mode
+npx jest --watch
+```
+
+```bash With coverage
+npx jest --coverage
+```
+
+</CodeGroup>
+
+## PHPUnit data providers
+
+PHPUnit data provider methods execute before coverage instrumentation starts, so their lines never register as covered. Annotate every data provider with `@codeCoverageIgnore` to prevent false negatives in Codecov patch-coverage reports:
+
+```php
+/**
+ * @return array<string, array{string, int}>
+ *
+ * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+ */
+public static function exampleProvider(): array
+{
+    return [
+        'case one' => ['input-1', 1],
+        'case two' => ['input-2', 2],
+    ];
+}
+```
+
+Use this exact wording so a repo-wide search finds every provider in one pass.
+
+## Viewing the PHP error log
+
+While developing and running tests, you can tail the PHP error log from the container:
+
+```bash
+docker compose exec openemr /root/devtools php-log
+```
+
+## Test file locations
+
+| Suite | Location |
+|-------|----------|
+| Unit | `tests/Tests/Unit/` |
+| API | `tests/Tests/Api/` |
+| E2E | `tests/Tests/E2e/` |
+| Services | `tests/Tests/Services/` |
+| Isolated | `tests/Tests/Isolated/` |
+| PHPStan rules | `tests/PHPStan/Rules/` |
+
+For a full overview of the test infrastructure see `tests/Tests/README.md` in the repository.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Contributing" icon="code-pull-request" href="/developer/contributing">
+    Format commits, open a pull request, and pass the CI checks.
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/developer/architecture">
+    Understand how the codebase is structured before writing new code.
+  </Card>
+</CardGroup>

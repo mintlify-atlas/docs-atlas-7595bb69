@@ -1,0 +1,98 @@
+---
+title: "Setting Up Facilities and Clinic Locations"
+description: "Create and configure clinic locations in OpenEMR, including NPI, address, billing details, and multi-location practice support for each facility."
+keywords: ["openemr facility", "clinic location", "npi", "multi-location", "billing location", "facility setup"]
+---
+
+A facility in OpenEMR represents a physical clinic location or service site — a place where patient care is delivered or where administrative work is performed. Facilities appear throughout the application: users are assigned to them, encounters are linked to them, and billing claims use their NPI and address information. If you run a single-location practice, you still configure one facility. If you have multiple offices, each one gets its own record.
+
+Facility management is at **Administration → Facilities**, which requires the `admin/users` ACL permission.
+
+## Creating a facility
+
+<Steps>
+  <Step title="Open the facilities list">
+    Navigate to **Administration → Facilities**. The page shows a table of all existing facilities with their name, phone, city, NPI, and active status.
+  </Step>
+  <Step title="Click Add Facility">
+    Click **Add Facility** to open the facility form.
+  </Step>
+  <Step title="Enter the facility name and contact details">
+    Fill in the following fields:
+
+    - **Facility name** — the full legal name of the location as it should appear on claims and documents
+    - **Phone** and **Fax**
+    - **Street address**, **City**, **State / Province**, **Postal code**, **Country**
+    - **Email** and **Website** (optional)
+  </Step>
+  <Step title="Enter billing and identification details">
+    These fields are required for claim generation and are printed on CMS-1500 and UB-04 forms:
+
+    - **Facility NPI** — the 10-digit National Provider Identifier for this location
+    - **Federal EIN** — the facility's Employer Identification Number
+    - **Tax ID type** — select **EIN** or **SSN** to indicate which tax identifier is in use
+    - **POS code** — the Place of Service code (e.g., `11` for office, `21` for inpatient hospital) used on professional claims
+    - **Domain identifier** — an optional identifier used in some HL7 integrations
+  </Step>
+  <Step title="Configure service and billing flags">
+    Two checkboxes control how this facility appears in billing workflows:
+
+    - **Service location** — check this if clinical services are rendered at this location. Service locations appear in encounter and scheduling selectors.
+    - **Billing location** — check this if this facility is used as the pay-to address on claims. A practice can have one primary billing location.
+    - **Accepts assignment** — check this to indicate that the facility accepts assignment of benefits from insurers.
+    - **Primary business entity** — designates this as the main organization entity. Only one facility should have this checked.
+  </Step>
+  <Step title="Save the facility">
+    Click **Save**. The facility is now available for user assignment, encounter selection, and billing.
+  </Step>
+</Steps>
+
+## Editing a facility
+
+Click the **Edit** link next to any facility in the list to reopen its form. You can update any field at any time. Changes take effect immediately for all new encounters and claims; existing claims are not retroactively updated.
+
+<Warning>
+If you change a facility's NPI or EIN after claims have already been submitted, make sure those corrections are applied to any outstanding or corrected claims through your clearinghouse. OpenEMR does not automatically resubmit claims when facility details change.
+</Warning>
+
+## Multi-location practices
+
+For practices with more than one office, create a separate facility record for each location.
+
+<CardGroup cols={2}>
+  <Card title="User assignment" icon="user">
+    Each user can be assigned to one or more facilities. Their default facility determines which location is pre-selected when they start an encounter.
+  </Card>
+  <Card title="Encounter location" icon="file-medical">
+    When a provider starts an encounter, they select the facility where the service is rendered. This is printed on the claim as the service location.
+  </Card>
+  <Card title="Scheduling" icon="calendar">
+    The appointment calendar can be filtered by facility, letting front desk staff view and book only the locations they manage.
+  </Card>
+  <Card title="Reporting" icon="chart-bar">
+    Financial and clinical reports can be filtered by facility, making it easy to break out performance by location.
+  </Card>
+</CardGroup>
+
+<Tip>
+If your practice bills all locations under a single billing NPI, set **Billing location** on only one facility and leave **Service location** checked on all of them. Claim generation will use the billing facility's NPI for the pay-to box while using each encounter's service facility for the service location box.
+</Tip>
+
+## NPI lookup
+
+OpenEMR includes a built-in NPI lookup tool to help you verify or find NPI numbers before entering them. From the facility form, click **NPI Lookup** to search the NPPES registry by organization name or NPI number.
+
+## Facility colors
+
+Each facility can be assigned a display color using the **Color** field in the form. This color is used in the appointment calendar to visually distinguish appointments at different locations when viewing multiple facilities simultaneously.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Users and roles" icon="users" href="/admin/users-and-roles">
+    Assign users to facilities and configure which locations they can access.
+  </Card>
+  <Card title="Global settings" icon="gear" href="/admin/global-settings">
+    Set the default facility and time zone for the entire practice.
+  </Card>
+</CardGroup>

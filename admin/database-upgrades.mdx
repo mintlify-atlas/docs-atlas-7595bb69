@@ -1,0 +1,145 @@
+---
+title: "Running Database Upgrades After an OpenEMR Update"
+description: "Learn when and how to upgrade the OpenEMR database schema using sql_upgrade.php, including backup requirements, version tracking, and what to expect."
+keywords: ["openemr database upgrade", "sql upgrade", "sql_upgrade.php", "database migration", "openemr update"]
+---
+
+When you update OpenEMR to a new release, the application code often requires database schema changes — new tables, new columns, or updated default values. These changes are not applied automatically when you deploy new files; you must run the database upgrade tool to bring the schema in line with the new code. Skipping this step can cause errors, missing features, or data corruption.
+
+## When to run a database upgrade
+
+You need to run the database upgrade any time:
+
+- You update OpenEMR to a new major or minor version (for example, from 7.0.3 to 8.0.0 or from 8.0.0 to 8.1.1)
+- You apply a patch release that includes database changes
+- The application displays a warning that the database version does not match the software version
+
+OpenEMR tracks two version numbers to detect mismatches. The current release is **OpenEMR 8.1.1** and its expected database version is **538** (defined as `$v_database = 538` in `version.php`). If the database's recorded version is lower than 538, the upgrade tool applies all pending SQL scripts to bring it up to date.
+
+## Before you upgrade
+
+<Warning>
+Always take a full database backup before running an upgrade. The upgrade tool makes irreversible changes to your schema and data. If something goes wrong, a backup is the only way to recover.
+</Warning>
+
+<Steps>
+  <Step title="Back up the database">
+    Use `mysqldump` or your hosting provider's backup tool to export the entire OpenEMR database:
+
+    ```bash
+    mysqldump -u root -p openemr > openemr_backup_$(date +%Y%m%d).sql
+    ```
+
+    Store the backup file in a location that is not served by the web server. Verify that the dump completed without errors before continuing.
+  </Step>
+  <Step title="Back up the files">
+    Also back up the `sites/` directory, which contains your site configuration, uploaded documents, and custom files:
+
+    ```bash
+    tar -czf openemr_sites_backup_$(date +%Y%m%d).tar.gz /var/www/html/openemr/sites/
+    ```
+  </Step>
+  <Step title="Deploy the new OpenEMR files">
+    Replace the old application files with the new release. If you installed from a release archive, unpack the new archive and copy the files over the existing installation (preserving `sites/default/sqlconf.php` and your `sites/default/documents/` directory). Then rebuild the frontend assets:
+
+    ```bash
+    composer install --no-dev
+    npm install
+    npm run build
+    composer dump-autoload -o
+    ```
+  </Step>
+</Steps>
+
+## Running the upgrade
+
+<Steps>
+  <Step title="Open sql_upgrade.php in your browser">
+    Navigate to the upgrade tool in your browser. Replace `your-server` and `openemr` with your actual host and path:
+
+    ```
+    http://your-server/openemr/sql_upgrade.php
+    ```
+
+    No login is required to access `sql_upgrade.php` — the script intentionally bypasses authentication so you can run it even if the login screen has broken due to a version mismatch.
+
+    <Warning>
+    Because `sql_upgrade.php` requires no authentication, block public access to this file at the web server level immediately after the upgrade completes. You can remove the restriction later if needed, but leaving it open permanently is a security risk.
+    </Warning>
+  </Step>
+  <Step title="Select your previous version">
+    The tool displays a dropdown listing all upgrade paths available. Select the OpenEMR version you are upgrading **from** (not the version you are upgrading to). The tool will apply all SQL upgrade scripts between your old version and the current version in sequence.
+  </Step>
+  <Step title="Start the upgrade">
+    Click **Upgrade Database**. The tool runs each SQL upgrade file in order and streams progress to the browser. For large databases or upgrades spanning several versions, this may take several minutes.
+  </Step>
+  <Step title="Review the output">
+    As the upgrade runs, the tool prints each SQL file being applied and reports success or any errors. A successful upgrade ends with a message confirming the database version has been updated to the current target (538 for OpenEMR 8.1.1).
+
+    <Note>
+    Some warnings about existing columns or indexes are normal and do not indicate a failed upgrade. Look for lines that say **ERROR** rather than **WARNING** if you need to assess whether intervention is required.
+    </Note>
+  </Step>
+  <Step title="Verify the application">
+    Navigate to your OpenEMR login page and log in. Go to **Administration → About** to confirm the displayed software version and database version both match the new release. Test key workflows — patient search, scheduling, and billing — to confirm nothing is broken.
+  </Step>
+</Steps>
+
+## How version tracking works
+
+OpenEMR stores the current database version in the `globals` table as `database_version`. At startup, the application compares this value against `$v_database` in `version.php`. If they differ, OpenEMR may display a warning banner or restrict access until the upgrade is run.
+
+Each SQL upgrade file in the `sql/` directory follows the naming pattern:
+
+```
+{from_major}_{from_minor}_{from_patch}-to-{to_major}_{to_minor}_{to_patch}_upgrade.sql
+```
+
+The upgrade tool reads this directory, sorts the files in version order, and applies only the scripts that cover the gap between your current database version and the target.
+
+## Running the upgrade from the CLI
+
+If your database is very large or your browser connection is unreliable, you can run the upgrade from the command line instead. The script automatically detects when it is running in CLI mode and adjusts its output accordingly:
+
+```bash
+php /var/www/html/openemr/sql_upgrade.php
+```
+
+<Tip>
+For large upgrades, run the CLI command inside a `screen` or `tmux` session so that a dropped SSH connection does not interrupt the upgrade mid-script.
+</Tip>
+
+## Access control upgrades
+
+In addition to the database schema, OpenEMR maintains a separate version number for its phpGACL access control configuration (`$v_acl` in `version.php`, currently `13`). If ACL changes are needed for a new release, they are applied by a separate script (`acl_upgrade.php`) that runs automatically during the main setup process. In most cases you do not need to run this manually; the web installer handles it.
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="What if the upgrade fails partway through?">
+    Stop the upgrade and restore your database from the backup you took before starting. Investigate the error message in the upgrade output, fix the root cause (often a permissions issue or a conflicting manual schema change), and re-run the upgrade tool from the beginning.
+  </Accordion>
+  <Accordion title="Can I upgrade across multiple major versions in one step?">
+    Yes. Select the version you are upgrading from in the dropdown and the tool will apply all intermediate SQL scripts in sequence. However, test in a staging environment first when upgrading across more than one major version.
+  </Accordion>
+  <Accordion title="The upgrade finished but the version still looks wrong. What should I check?">
+    Confirm that the new `version.php` file is actually in place — a failed file deployment can leave the old file behind. Also check that your web server is not serving cached PHP bytecode from an opcode cache; you may need to restart PHP-FPM or Apache to clear it.
+  </Accordion>
+  <Accordion title="Do I need to run the upgrade for patch releases?">
+    Check the release notes for each patch. Minor bug-fix patches often do not include database changes, but any patch that lists a database change in its changelog requires the upgrade tool.
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Full installation instructions including initial database setup with setup.php.
+  </Card>
+  <Card title="Docker quickstart" icon="docker" href="/docker-quickstart">
+    The Docker development environment handles database upgrades automatically on container start.
+  </Card>
+  <Card title="Global settings" icon="gear" href="/admin/global-settings">
+    Verify your practice settings after upgrading to confirm nothing was reset.
+  </Card>
+</CardGroup>

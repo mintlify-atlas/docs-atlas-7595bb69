@@ -1,0 +1,145 @@
+---
+title: "Appointment Scheduling — Calendar and Provider Management"
+description: "Use OpenEMR's calendar to create, edit, and cancel appointments, manage provider availability, configure appointment types, and set up patient reminders."
+keywords: ["openemr", "scheduling", "appointments", "calendar", "provider availability", "appointment types", "patient reminders", "recurring appointments"]
+---
+
+OpenEMR's scheduling module is built around a multi-provider, multi-facility calendar that lets front-desk staff and providers manage appointments from a single interface. This page covers the calendar views, how to create and modify appointments, how to configure appointment types and provider availability, and how to set up patient reminders and recurring visits.
+
+## Calendar overview
+
+Access the calendar from **Calendar** in the top navigation bar. The calendar supports three views:
+
+<Tabs>
+  <Tab title="Day view">
+    Shows all time slots for a single day across one or more providers. Each provider appears as a column, making it easy to compare availability side by side. Click any open slot to start booking an appointment.
+  </Tab>
+  <Tab title="Week view">
+    Displays a seven-day grid for a selected provider or facility. Useful for identifying gaps in a provider's schedule or planning ahead for a full week.
+  </Tab>
+  <Tab title="Month view">
+    Shows a high-level overview of appointment counts per day. Click any day to drill into the day view for detail.
+  </Tab>
+</Tabs>
+
+Use the **Provider** and **Facility** dropdowns at the top of the calendar to filter the view to a specific clinician or location.
+
+## Creating an appointment
+
+<Steps>
+  <Step title="Find an available slot">
+    Navigate to the desired date in the calendar. Click an open time slot, or use **Find Available** (the search icon) to let OpenEMR locate the next open slot for a provider.
+  </Step>
+  <Step title="Search for the patient">
+    In the appointment dialog, type the patient's name or ID into the **Patient** field. Select the correct patient from the search results.
+  </Step>
+  <Step title="Set appointment details">
+    Choose the **Appointment Type**, enter a **Title** or reason for visit, select the **Provider**, and confirm the **Facility**. Adjust the duration if it differs from the type's default.
+  </Step>
+  <Step title="Add notes">
+    Use the **Comments** field to add any front-desk notes, such as a patient's transportation needs or special check-in instructions.
+  </Step>
+  <Step title="Save the appointment">
+    Click **Save**. The appointment appears on the calendar immediately and is visible to all staff with access to that provider's schedule.
+  </Step>
+</Steps>
+
+<Tip>
+Use the **Find Available** popup to search for the next open slot across multiple providers and facilities at once — helpful when patients have no preference for a specific doctor.
+</Tip>
+
+## Appointment types and categories
+
+Appointment types control the default duration, color coding, and billing category associated with each visit. To manage types, go to **Admin** > **Lists** > **Appointment Types**.
+
+<CardGroup cols={2}>
+  <Card title="Office visit" icon="stethoscope">
+    Standard clinical encounter, typically 15–30 minutes. Maps to outpatient encounter codes for billing.
+  </Card>
+  <Card title="New patient" icon="user-plus">
+    Longer appointment for first-time patients, usually 45–60 minutes, with additional intake documentation.
+  </Card>
+  <Card title="Follow-up" icon="rotate">
+    Shorter return visit for established patients, typically 10–15 minutes.
+  </Card>
+  <Card title="Procedure" icon="syringe">
+    Procedure-specific visit with a custom duration and billing code mapping.
+  </Card>
+</CardGroup>
+
+Each type can be assigned a color that appears on the calendar, making it easier to identify visit categories at a glance.
+
+## Editing and canceling appointments
+
+To modify an existing appointment, click it on the calendar to open the appointment dialog:
+
+- **Edit** — change the time, provider, type, or patient notes, then save.
+- **Cancel** — select a cancellation reason from the dropdown and save. Canceled appointments are retained in the system for reporting but are removed from the active calendar view.
+- **No-show** — mark the patient as a no-show. This status is tracked separately from a cancellation for reporting and billing follow-up.
+
+<Warning>
+Deleting an appointment permanently removes it from the system and cannot be undone. Use the **Cancel** status instead of deleting if you need to preserve the record for reporting.
+</Warning>
+
+## Provider availability and scheduling preferences
+
+Define when each provider is available to receive appointments by configuring their schedule template.
+
+<Steps>
+  <Step title="Open schedule management">
+    Go to **Admin** > **Practice** > **Schedules** (or **Manage Schedules** depending on your version).
+  </Step>
+  <Step title="Set provider hours">
+    Select the provider and define their available hours for each day of the week. You can set different hours per day and mark days as unavailable.
+  </Step>
+  <Step title="Block time off">
+    Add **Blocked** time entries for lunch breaks, administrative time, or planned leave. Blocked slots are visible on the calendar but cannot be booked by patients or staff.
+  </Step>
+  <Step title="Configure slot duration">
+    Set the default appointment slot length for the provider. This determines the grid resolution on the calendar (e.g., 15-minute or 30-minute increments).
+  </Step>
+</Steps>
+
+## Recurring appointments
+
+For patients who need regular visits — such as weekly therapy sessions or monthly chronic disease check-ins — you can create recurring appointments:
+
+<Steps>
+  <Step title="Open the appointment dialog">
+    Click an available slot on the calendar and fill in the patient and appointment details as usual.
+  </Step>
+  <Step title="Enable recurrence">
+    Check the **Recurring** option. Choose the frequency (daily, weekly, monthly) and set the number of occurrences or an end date.
+  </Step>
+  <Step title="Review and confirm">
+    OpenEMR displays a list of all appointments that will be created. Confirm and save. Each occurrence appears on the calendar independently and can be edited or canceled individually.
+  </Step>
+</Steps>
+
+## Patient appointment reminders
+
+OpenEMR can send automated reminders to patients before their scheduled appointments.
+
+<Tabs>
+  <Tab title="Email reminders">
+    Configure email reminders under **Admin** > **Reminders**. Set the number of days before the appointment to send the reminder and customize the message template.
+  </Tab>
+  <Tab title="SMS reminders">
+    SMS reminders require a configured messaging gateway (such as an integrated SMS provider). Once set up, reminders fire on the same schedule as email reminders.
+  </Tab>
+  <Tab title="Patient portal">
+    Patients with portal accounts can view upcoming appointments directly. See [Patient Portal](/features/patient-portal) for details on enabling portal access.
+  </Tab>
+</Tabs>
+
+<AccordionGroup>
+  <Accordion title="Can I schedule group appointments?">
+    Yes. OpenEMR includes a **Group Appointments** feature for scheduling multiple patients in the same time slot — useful for group therapy or educational sessions. Access it via the **Find Group** option in the calendar toolbar.
+  </Accordion>
+  <Accordion title="How do I print appointment schedules?">
+    Use **Reports** > **Appointments** > **Appointment Report** to generate printable daily or weekly schedules by provider or facility. Reports can be filtered by date range and appointment status.
+  </Accordion>
+  <Accordion title="Can patients request appointments online?">
+    Yes, if the patient portal is enabled. Patients can submit appointment requests that appear in your inbox for approval. See [Patient Portal](/features/patient-portal) for setup instructions.
+  </Accordion>
+</AccordionGroup>

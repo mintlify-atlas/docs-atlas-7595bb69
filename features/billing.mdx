@@ -1,0 +1,141 @@
+---
+title: "Billing and Claims Management in OpenEMR"
+description: "Manage OpenEMR billing — create superbills, verify insurance eligibility, submit electronic claims, post payments, and run financial summaries."
+keywords: ["openemr", "billing", "claims", "superbill", "CPT codes", "ICD-10", "insurance eligibility", "electronic claims", "ERA", "payment posting"]
+---
+
+OpenEMR's billing module covers the complete revenue cycle — from capturing charges during a clinical encounter to submitting electronic claims, processing remittance, and reconciling payments. This page walks through each stage of the billing workflow so practice staff can manage claims efficiently without leaving OpenEMR.
+
+## Billing workflow overview
+
+<CardGroup cols={2}>
+  <Card title="Charge capture" icon="file-medical">
+    Providers document diagnoses (ICD-10) and procedures (CPT) during or after an encounter. Charges flow automatically into the billing queue.
+  </Card>
+  <Card title="Eligibility verification" icon="shield-check">
+    Verify a patient's insurance coverage in real time before the visit using the EDI 270/271 transaction or a direct payer connection.
+  </Card>
+  <Card title="Claim submission" icon="paper-plane">
+    Generate and transmit electronic claims (837P for professional, 837I for institutional) to clearinghouses or payers directly from the billing report.
+  </Card>
+  <Card title="Payment posting" icon="dollar-sign">
+    Post payments from EOBs (Explanation of Benefits) manually or import ERA (Electronic Remittance Advice) files to automate posting.
+  </Card>
+</CardGroup>
+
+## Creating superbills and adding billing codes
+
+A superbill is generated from an encounter and contains the diagnosis and procedure codes that will be billed.
+
+<Steps>
+  <Step title="Open the encounter">
+    From the patient record, open the encounter. In the encounter form, scroll to the **Coding** or **Superbill** section, or click **Fee Sheet** in the sidebar.
+  </Step>
+  <Step title="Add diagnosis codes (ICD-10)">
+    Search by code or description. OpenEMR includes the full ICD-10-CM code set. You can add up to 12 diagnoses per claim. Codes are validated against the current code year.
+  </Step>
+  <Step title="Add procedure codes (CPT or HCPCS)">
+    Search by code or description and select the appropriate CPT or HCPCS code. Enter the units, modifiers, and pointer to the relevant diagnosis. The fee schedule automatically populates the charge amount.
+  </Step>
+  <Step title="Review and save">
+    Confirm the facility, rendering provider, and service date. Click **Save** to add the superbill to the billing queue.
+  </Step>
+</Steps>
+
+<Tip>
+Create **fee schedule templates** for your most common visit types under **Admin** > **Fee Schedules**. Templates pre-populate CPT codes and charges, reducing manual entry during the visit.
+</Tip>
+
+## Insurance eligibility verification
+
+Verify a patient's active insurance coverage before billing to reduce claim denials.
+
+<Steps>
+  <Step title="Open the eligibility check">
+    From the patient record or the billing module, click **Eligibility** or go to **Billing** > **EDI** > **270 Eligibility Request**.
+  </Step>
+  <Step title="Select the insurance plan">
+    Choose the primary (or secondary) insurance plan you want to verify. Confirm the subscriber ID and group number.
+  </Step>
+  <Step title="Submit the 270 request">
+    Click **Send**. OpenEMR transmits an ANSI X12 270 eligibility inquiry to the payer or clearinghouse.
+  </Step>
+  <Step title="Review the 271 response">
+    The payer returns a 271 response with coverage details — active status, deductible, copay, and benefit limits. Review the response under **Billing** > **EDI** > **271 Eligibility Response**.
+  </Step>
+</Steps>
+
+<Note>
+Real-time eligibility checking requires a configured clearinghouse connection. Contact your clearinghouse vendor for the EDI endpoint credentials to enter under **Admin** > **Practice** > **Clearinghouse**.
+</Note>
+
+## Electronic claim submission
+
+<Steps>
+  <Step title="Open the billing report">
+    Go to **Billing** > **Billing Report**. This screen shows all encounters with pending charges. Filter by date range, provider, or facility.
+  </Step>
+  <Step title="Select claims to submit">
+    Check the encounters you want to bill, or use **Select All** for a batch. Confirm the payer and insurance type for each claim.
+  </Step>
+  <Step title="Generate the claim file">
+    Click **Submit Selected** (or **Generate 837**). OpenEMR creates an ANSI X12 837P (professional) or 837I (institutional) claim file based on your configuration.
+  </Step>
+  <Step title="Transmit to the clearinghouse">
+    If you have a direct clearinghouse integration, claims are transmitted automatically. Otherwise, download the EDI file and upload it to your clearinghouse portal.
+  </Step>
+  <Step title="Track claim status">
+    Use the **Billing Tracker** under **Billing** > **Billing Tracker** to monitor submitted claims, view rejection details, and resubmit corrected claims.
+  </Step>
+</Steps>
+
+<Warning>
+Always review the billing report for missing or invalid data (e.g., missing NPI, invalid diagnosis pointer) before submitting claims. Errors that reach the payer result in rejections that require manual correction and resubmission.
+</Warning>
+
+## UB-04 institutional claims
+
+For facility billing, OpenEMR supports UB-04 claim forms (transmitted as 837I). Access UB-04 tools under **Billing** > **UB-04**. The form captures revenue codes, condition codes, and occurrence codes required for hospital and facility claims.
+
+## Payment posting and reconciliation
+
+<Tabs>
+  <Tab title="Manual payment entry">
+    Go to **Billing** > **New Payment** to post a payment received by check, cash, or card. Select the patient, enter the payment amount, and apply it to the outstanding balance. OpenEMR calculates any remaining patient responsibility.
+  </Tab>
+  <Tab title="ERA auto-posting">
+    Import an Electronic Remittance Advice (ERA/835) file under **Billing** > **ERA Payments**. OpenEMR parses the file and applies payments to matching claims automatically. Review and confirm before finalizing.
+  </Tab>
+  <Tab title="Patient front-desk payment">
+    Collect copays and balances at check-in or check-out using **Patient** > **Front Payment**. Payments post to the patient's ledger immediately and reduce the outstanding balance.
+  </Tab>
+</Tabs>
+
+## Reports and financial summaries
+
+<CardGroup cols={2}>
+  <Card title="Day sheet" icon="calendar-day">
+    A daily summary of all charges, payments, and adjustments. Print the day sheet from **Billing** > **Day Sheet** for end-of-day reconciliation.
+  </Card>
+  <Card title="Billing report" icon="chart-bar">
+    Filterable list of all outstanding and submitted claims. Export to CSV for external analysis.
+  </Card>
+  <Card title="Receipts report" icon="receipt">
+    Detailed ledger of all payments received within a date range, broken down by provider and payer.
+  </Card>
+  <Card title="Indigent patient report" icon="users">
+    Tracks charity care and sliding-scale fee adjustments for reporting to funders or compliance purposes.
+  </Card>
+</CardGroup>
+
+<AccordionGroup>
+  <Accordion title="How do I correct and resubmit a rejected claim?">
+    Open the rejected claim in the **Billing Tracker**, review the rejection reason code, correct the underlying data (e.g., fix a diagnosis code or provider NPI), and click **Resubmit**. A new claim is generated with the corrected data.
+  </Accordion>
+  <Accordion title="Can I bill secondary insurance automatically?">
+    Yes. After the primary payer processes a claim, you can generate a secondary claim from the same encounter. OpenEMR carries forward the primary payment details and calculates the remaining balance to bill to the secondary payer.
+  </Accordion>
+  <Accordion title="Does OpenEMR support fee schedules per payer?">
+    Yes. Go to **Admin** > **Fee Schedules** to define different charge amounts per CPT code for each insurance payer or plan. The correct fee schedule is applied automatically when billing.
+  </Accordion>
+</AccordionGroup>

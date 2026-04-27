@@ -1,0 +1,232 @@
+---
+title: "OpenEMR FHIR R4 API — Base URL, Auth, and Errors"
+description: "OpenEMR's FHIR R4 API conforms to US Core 8.0 and SMART on FHIR v2.2.0. All requests require HTTPS and a Bearer token, except the capability statement."
+---
+
+OpenEMR exposes a full **FHIR R4** API that conforms to the HL7 FHIR Release 4 specification, US Core 8.0, SMART on FHIR v2.2.0, and the Bulk Data IG. You can use it to read and write clinical data, run bulk exports for population health, and integrate third-party SMART apps with patient and encounter context.
+
+## Base URL
+
+FHIR endpoints follow this pattern:
+
+```
+https://{your-openemr-host}/apis/{site}/fhir
+```
+
+The default site name is `default`. For multi-site deployments, replace it with your tenant identifier.
+
+```
+https://localhost:9300/apis/default/fhir
+```
+
+Endpoint structure:
+
+```
+{base}/{ResourceType}/{id}
+{base}/{ResourceType}?{search-params}
+{base}/{ResourceType}/${operation}
+```
+
+<Note>
+  All FHIR endpoints require HTTPS/TLS. Set your base URL at **Administration → Config → Connectors → Site Address**. If you are testing with a self-signed certificate, pass `-k` to curl to skip certificate verification.
+</Note>
+
+## Standards compliance
+
+<CardGroup cols={2}>
+  <Card title="FHIR R4 (4.0.1)" icon="circle-check">
+    Full baseline support for HL7 FHIR Release 4.
+  </Card>
+  <Card title="US Core 8.0" icon="circle-check">
+    Compliant with the US Core Implementation Guide.
+  </Card>
+  <Card title="SMART on FHIR v2.2.0" icon="circle-check">
+    Certified for EHR and standalone app launch flows.
+  </Card>
+  <Card title="Bulk Data v2.0.0" icon="circle-check">
+    Implements ONC-required bulk export operations.
+  </Card>
+</CardGroup>
+
+## Prerequisites
+
+<Steps>
+  <Step title="Enable the FHIR API">
+    Navigate to **Administration → Config → Connectors** and check **Enable OpenEMR Standard FHIR REST API**.
+  </Step>
+  <Step title="Configure SSL/TLS">
+    Set your site address at **Administration → Config → Connectors → Site Address**. HTTPS is required for all FHIR endpoints.
+  </Step>
+  <Step title="Register an API client">
+    Register a client and obtain a client ID and secret. At minimum, request the `openid`, `api:fhir`, and resource-specific scopes.
+
+    ```
+    openid api:fhir patient/Patient.rs patient/Observation.rs
+    ```
+
+    See [Authentication](/api/authentication) for full OAuth2 flow details.
+  </Step>
+</Steps>
+
+## Authentication
+
+All FHIR API requests (except the capability statement) require a Bearer token in the `Authorization` header.
+
+<CodeGroup>
+
+```bash Get a patient
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient/123' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Search observations
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=vital-signs' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```http HTTP request format
+GET /apis/default/fhir/Patient/123 HTTP/1.1
+Host: localhost:9300
+Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...
+Accept: application/fhir+json
+```
+
+</CodeGroup>
+
+### Content negotiation
+
+| Format | `Content-Type` / `Accept` |
+|--------|--------------------------|
+| FHIR JSON (recommended) | `application/fhir+json` |
+| Plain JSON | `application/json` |
+| FHIR XML | `application/fhir+xml` |
+
+<Tip>
+  Use `application/fhir+json` as your `Accept` header. It is the FHIR-specific media type and the most interoperable choice.
+</Tip>
+
+## Capability statement
+
+The capability statement describes every resource, operation, search parameter, and OAuth2 endpoint the server supports. No authentication is required to fetch it.
+
+```bash Fetch capability statement
+curl -X GET 'https://localhost:9300/apis/default/fhir/metadata' \
+  -H 'Accept: application/fhir+json'
+```
+
+The response is a `CapabilityStatement` resource:
+
+```json
+{
+  "resourceType": "CapabilityStatement",
+  "status": "active",
+  "date": "2025-11-25",
+  "kind": "instance",
+  "instantiates": [
+    "http://hl7.org/fhir/us/core/CapabilityStatement/us-core-server",
+    "http://hl7.org/fhir/uv/bulkdata/CapabilityStatement/bulk-data"
+  ],
+  "software": {
+    "name": "OpenEMR",
+    "version": "7.0.4"
+  },
+  "fhirVersion": "4.0.1",
+  "format": ["application/json"]
+}
+```
+
+Use the capability statement to:
+- Discover which resource types and operations are supported
+- Retrieve the OAuth2 authorization and token endpoint URLs
+- Detect SMART capabilities advertised by the server
+- Validate compatibility before integrating a client
+
+## Error handling
+
+When a request fails, OpenEMR returns an `OperationOutcome` resource describing the problem.
+
+### HTTP status codes
+
+| Code | Meaning |
+|------|---------|
+| `200` | Success |
+| `201` | Resource created |
+| `202` | Bulk export accepted |
+| `400` | Invalid request format |
+| `401` | Missing or invalid token |
+| `403` | Insufficient scopes |
+| `404` | Resource not found |
+| `422` | Validation error |
+| `500` | Internal server error |
+
+### OperationOutcome examples
+
+<Tabs>
+  <Tab title="401 Unauthorized">
+    ```json
+    {
+      "error": "invalid_token",
+      "error_description": "The access token is missing"
+    }
+    ```
+    **Fix:** Include the `Authorization: Bearer TOKEN` header on every request.
+  </Tab>
+  <Tab title="403 Forbidden">
+    ```json
+    {
+      "resourceType": "OperationOutcome",
+      "issue": [{
+        "severity": "error",
+        "code": "security",
+        "diagnostics": "Insufficient scope: patient/Observation.rs required"
+      }]
+    }
+    ```
+    **Fix:** Request the required scope when obtaining the access token.
+  </Tab>
+  <Tab title="404 Not found">
+    ```json
+    {
+      "resourceType": "OperationOutcome",
+      "issue": [{
+        "severity": "error",
+        "code": "not-found",
+        "diagnostics": "Resource Patient/99999 not found"
+      }]
+    }
+    ```
+    **Fix:** Verify the resource ID exists in OpenEMR.
+  </Tab>
+  <Tab title="422 Validation">
+    ```json
+    {
+      "resourceType": "OperationOutcome",
+      "issue": [{
+        "severity": "error",
+        "code": "invalid",
+        "diagnostics": "Invalid date format: expected YYYY-MM-DD"
+      }]
+    }
+    ```
+    **Fix:** Correct the request body or parameter format.
+  </Tab>
+</Tabs>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Supported resources" icon="list" href="/api/fhir/resources">
+    Browse all 30+ FHIR R4 resources with search parameters and curl examples.
+  </Card>
+  <Card title="Bulk export" icon="download" href="/api/fhir/bulk-export">
+    Export large datasets as NDJSON for analytics and reporting.
+  </Card>
+  <Card title="SMART on FHIR" icon="rocket" href="/api/fhir/smart-on-fhir">
+    Integrate third-party apps using EHR and standalone launch flows.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/api/authentication">
+    Obtain access tokens via Authorization Code or Client Credentials grants.
+  </Card>
+</CardGroup>

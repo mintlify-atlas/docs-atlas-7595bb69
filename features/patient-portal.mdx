@@ -1,0 +1,167 @@
+---
+title: "Patient Portal — Self-Service Access for Your Patients"
+description: "Enable the OpenEMR patient portal so patients can view health records, request appointments, message providers, access lab results, and pay bills online."
+keywords: ["openemr", "patient portal", "patient self-service", "online appointments", "secure messaging", "lab results", "online bill pay", "patient registration"]
+---
+
+The OpenEMR patient portal gives patients secure, web-based access to their own health information and the ability to interact with your practice outside of office hours. Patients can view visit summaries, medications, and lab results; request appointments; exchange messages with their care team; and pay outstanding balances — all without calling the front desk. This page explains how to enable the portal for your practice and covers every feature patients can access once they log in.
+
+## What patients can do in the portal
+
+<CardGroup cols={2}>
+  <Card title="View health records" icon="file-medical">
+    Access visit summaries, problem lists, allergies, medications, and immunization history.
+  </Card>
+  <Card title="Lab results" icon="flask">
+    View lab and diagnostic results that providers have released to the portal.
+  </Card>
+  <Card title="Appointment requests" icon="calendar-plus">
+    Submit appointment requests that practice staff review and confirm.
+  </Card>
+  <Card title="Secure messaging" icon="envelope">
+    Send and receive messages to and from their care team without using email.
+  </Card>
+  <Card title="Online bill pay" icon="credit-card">
+    View outstanding balances and make payments by credit card or ACH.
+  </Card>
+  <Card title="Profile and demographics" icon="user-pen">
+    Update contact information, preferred pharmacy, and emergency contacts.
+  </Card>
+</CardGroup>
+
+## Enabling the patient portal for your practice
+
+<Steps>
+  <Step title="Open global portal settings">
+    Go to **Admin** > **Globals** > **Portal**. This section controls whether the portal is active and sets the URL patients will use to access it.
+  </Step>
+  <Step title="Enable the portal">
+    Set **Enable Patient Portal** to **Yes**. Enter the portal URL — this is typically `https://your-domain.com/portal` or a subdomain you have configured.
+  </Step>
+  <Step title="Configure portal features">
+    Enable or disable individual portal features — appointment requests, messaging, bill pay, and document access — based on your practice's workflows. Each feature can be toggled independently.
+  </Step>
+  <Step title="Set messaging recipients">
+    Under **Portal Messaging**, select which staff roles or individual users receive incoming patient messages. Messages can be routed to a general inbox or to the patient's assigned provider.
+  </Step>
+  <Step title="Save and test">
+    Save the settings and visit the portal URL in a browser to confirm it loads. Log in with a test patient account to verify the features work as expected.
+  </Step>
+</Steps>
+
+<Note>
+The portal requires HTTPS to be configured on your server. Patient data transmitted through the portal is encrypted in transit. Do not enable the portal over an unencrypted HTTP connection.
+</Note>
+
+## Patient self-registration and login
+
+Patients can register for portal access in two ways:
+
+<Tabs>
+  <Tab title="Staff-initiated invitation">
+    From the patient record, go to **Patient** > **Portal** > **Send Portal Invite**. OpenEMR emails the patient a registration link. When the patient clicks the link, they set a username and password to complete registration.
+  </Tab>
+  <Tab title="Self-registration">
+    If self-registration is enabled in portal settings, patients can visit the portal URL and click **Register**. They enter their name, date of birth, and email address. OpenEMR matches these against existing patient records and, if a match is found, sends a verification email.
+  </Tab>
+</Tabs>
+
+Once registered, patients log in at the portal URL with their username and password. Two-factor authentication (2FA) can be enabled under **Admin** > **Globals** > **Security** for additional protection.
+
+<Warning>
+Self-registration can create unmatched portal accounts if the patient's name or date of birth does not exactly match what is in OpenEMR. Review unmatched registrations regularly under **Admin** > **Portal** > **Pending Registrations** and link them to the correct patient record.
+</Warning>
+
+## Viewing health records
+
+After logging in, patients land on the portal **Home** page, which shows a summary of their health record. From the home page, patients can navigate to:
+
+- **Health Summary** — problem list, allergies, medications, and immunizations
+- **Visit Notes** — past encounter summaries that providers have shared
+- **Lab Results** — results that the practice has released to the portal
+- **Documents** — files the practice has shared (e.g., after-visit summaries, consent forms)
+
+Providers control which information is released to the portal. Lab results and visit notes must be explicitly released from within the encounter or results module — they are not automatically visible to the patient.
+
+## Lab results and medication access
+
+Patients view lab results by clicking **Lab Results** in the portal navigation. Each result shows the test name, result value, reference range, and the date it was completed.
+
+Medications visible to the patient include:
+
+- Current prescriptions on the active medication list
+- Refill history for medications prescribed through OpenEMR
+
+<Tip>
+To release a lab result to the portal, open the result in **Clinical** > **Order Results**, mark it as reviewed, and toggle **Release to Portal** before saving. This step prevents accidental release of preliminary or critical results.
+</Tip>
+
+## Online appointment requests
+
+Patients can request an appointment from the portal without calling the office.
+
+<Steps>
+  <Step title="Patient submits a request">
+    The patient clicks **Request Appointment** in the portal, selects a preferred date range, provider, and reason for visit.
+  </Step>
+  <Step title="Staff reviews the request">
+    The request appears in the practice's **Appointment Requests** inbox under **Calendar** > **Appointment Requests** (or via the portal admin view).
+  </Step>
+  <Step title="Confirm or decline">
+    Staff books the appointment on the calendar and sends a confirmation, or contacts the patient to offer alternative times. The patient receives an email notification when the appointment is confirmed.
+  </Step>
+</Steps>
+
+<Note>
+Portal appointment requests are not automatically added to the calendar. A staff member must review and book each request. This prevents double-booking and ensures the correct appointment type and duration are used.
+</Note>
+
+## Secure messaging
+
+The portal messaging system lets patients and providers communicate without using unencrypted email.
+
+<Tabs>
+  <Tab title="Patient sends a message">
+    The patient clicks **Messages** > **New Message**, selects a recipient (their provider or a general practice inbox), writes their message, and sends it. Attachments such as photos of a rash or an insurance card can also be sent.
+  </Tab>
+  <Tab title="Provider replies">
+    Staff or providers see incoming messages in **Messaging** > **Portal Inbox** within OpenEMR. They can reply directly, and the patient receives a notification email prompting them to log in and read the response.
+  </Tab>
+</Tabs>
+
+All messages are stored in the patient's record and can be attached to an encounter for documentation purposes.
+
+## Online bill pay
+
+If online bill pay is enabled, patients can view and pay their outstanding balance from the portal.
+
+<Steps>
+  <Step title="View balance">
+    The patient clicks **Billing** in the portal navigation to see their current balance, broken down by date of service.
+  </Step>
+  <Step title="Make a payment">
+    The patient enters a payment amount and card details. OpenEMR supports credit card payments via integrated gateways (Authorize.net, Stripe, Rainforest).
+  </Step>
+  <Step title="Payment posts to the ledger">
+    Successful payments post automatically to the patient's billing ledger in OpenEMR, reducing their outstanding balance and generating a receipt.
+  </Step>
+</Steps>
+
+<Info>
+Online bill pay requires a payment gateway to be configured. Go to **Admin** > **Globals** > **Payment Gateway** to set up your preferred processor. Gateway credentials are stored securely and not logged.
+</Info>
+
+<AccordionGroup>
+  <Accordion title="Can patients update their own demographics through the portal?">
+    Yes, if enabled. Patients can edit their contact information, preferred pharmacy, and emergency contact details from the **Profile** section of the portal. Changes are submitted as pending updates that staff must approve before they are applied to the main patient record.
+  </Accordion>
+  <Accordion title="How do I reset a patient's portal password?">
+    From the patient's record in OpenEMR, go to **Patient** > **Portal** > **Reset Portal Password**. OpenEMR sends the patient an email with a password reset link. Passwords are never displayed in plain text to staff.
+  </Accordion>
+  <Accordion title="Is the patient portal HIPAA compliant?">
+    The portal is designed to support HIPAA-compliant workflows when properly configured — including HTTPS encryption, access logging, and role-based access controls. Your organization remains responsible for maintaining HIPAA compliance in your overall environment and policies.
+  </Accordion>
+  <Accordion title="Can patients complete intake questionnaires before their visit?">
+    Yes. OpenEMR supports patient-facing questionnaires that can be sent via the portal before a visit. Go to **Admin** > **Portal** > **Questionnaires** to create or import forms. Completed questionnaires are imported into the patient's encounter automatically.
+  </Accordion>
+</AccordionGroup>

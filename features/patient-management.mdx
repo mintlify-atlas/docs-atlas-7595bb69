@@ -1,0 +1,158 @@
+---
+title: "Patient Management in OpenEMR — Demographics & Records"
+description: "Create, search, and manage patients in OpenEMR — covering demographics, medical history, problem lists, allergies, medications, and document uploads."
+keywords: ["openemr", "patient management", "patient demographics", "medical history", "problem list", "allergies", "medications", "patient records"]
+---
+
+Patient management is the foundation of OpenEMR's clinical workflow. This page covers everything you can do with patient records — from registering a new patient and capturing their demographics, to tracking their problem list, allergies, medications, and uploaded documents. All patient data is stored in a central record accessible from every module in OpenEMR.
+
+## Patient summary dashboard
+
+When you open a patient record, OpenEMR displays the **Patient Summary** — a single screen that gives you an at-a-glance view of the patient's active conditions, current medications, known allergies, recent encounters, and upcoming appointments.
+
+From the summary you can:
+
+- Jump directly to any clinical section (problems, medications, allergies)
+- Start a new encounter
+- Send a message to the patient's portal account
+- View or upload documents
+
+<Tip>
+Pin the patient summary to keep it visible across tabs by using the **Patient Finder** widget in the top navigation bar.
+</Tip>
+
+## Creating a new patient
+
+<Steps>
+  <Step title="Open the New Patient form">
+    Go to **Patient** > **New/Search** in the top menu. If the search returns no results for the name or date of birth you entered, click **New Patient** to open the registration form.
+  </Step>
+  <Step title="Enter required demographics">
+    Fill in the patient's legal name, date of birth, sex, and at least one contact phone number. These fields are required and validated before the record is saved.
+  </Step>
+  <Step title="Add contact and insurance information">
+    Enter the patient's address, email, and emergency contact. Switch to the **Employer / Insurance** tab to add their primary and secondary insurance plan details.
+  </Step>
+  <Step title="Assign a provider and facility">
+    Select the patient's primary care provider and the facility where they receive care. This links the patient to the correct scheduling calendar and billing configuration.
+  </Step>
+  <Step title="Save the record">
+    Click **Create New Patient**. OpenEMR assigns a unique patient ID (PID) and, if configured, generates a public patient ID (pubpid) for external reference.
+  </Step>
+</Steps>
+
+<Note>
+OpenEMR checks for potential duplicates by comparing name and date of birth when you search before creating a new patient. Review the **Manage Duplicates** screen under **Patient** > **Manage Duplicates** if you suspect a duplicate record already exists.
+</Note>
+
+## Searching for patients
+
+Use the **Patient Finder** search bar (accessible from any screen) or go to **Patient** > **New/Search**. You can search by:
+
+- Last name, first name, or middle name
+- Date of birth
+- Patient ID (PID or public ID)
+- Phone number or email address
+- Social Security Number (SSN)
+
+Results are returned in real time and can be sorted by name, registration date, or last-updated timestamp.
+
+## Editing patient demographics
+
+Open the patient record and click **Edit** (or **Demographics**) from the Patient Summary to modify:
+
+<CardGroup cols={2}>
+  <Card title="Personal details" icon="user">
+    Legal name, preferred name, date of birth, sex, gender identity, sexual orientation, and pronouns.
+  </Card>
+  <Card title="Contact information" icon="phone">
+    Home, cell, and work phone numbers; email address; and mailing address.
+  </Card>
+  <Card title="Insurance & billing" icon="credit-card">
+    Primary, secondary, and tertiary insurance plans with subscriber details and group numbers.
+  </Card>
+  <Card title="Provider & facility" icon="hospital">
+    Assigned primary care provider, referring provider, and primary facility.
+  </Card>
+</CardGroup>
+
+## Medical history
+
+Navigate to **History** in the left panel of the patient record to manage:
+
+- **Past medical history** — chronic and resolved conditions
+- **Past surgical history** — prior procedures and dates
+- **Family history** — heritable conditions by family member
+- **Social history** — smoking status, alcohol use, occupation, and lifestyle factors
+- **Review of systems** — templated system-by-system review
+
+<Tip>
+Use the **Copy from Previous Encounter** option when opening a new encounter to bring forward the patient's existing history without re-entering it.
+</Tip>
+
+## Problem list
+
+The problem list tracks the patient's active and inactive diagnoses. To manage it:
+
+<Steps>
+  <Step title="Open the problem list">
+    From the Patient Summary, click **Problems** in the Issues section, or go to **Medical Record** > **Issues** > **Problem List**.
+  </Step>
+  <Step title="Add a problem">
+    Click **Add Problem**, search by ICD-10 code or description, set the onset date, and choose the status (Active, Inactive, Resolved).
+  </Step>
+  <Step title="Link to an encounter">
+    Select the current encounter from the dropdown to associate the problem with the visit. Linked problems appear on the encounter note and superbill automatically.
+  </Step>
+</Steps>
+
+## Allergies
+
+Allergy records track the substance, reaction type, severity, and date identified. OpenEMR supports:
+
+- **Drug allergies** — with optional NDC/RxNorm linkage
+- **Food allergies**
+- **Environmental allergies**
+- **No known allergies (NKA)** — explicitly documented to satisfy meaningful use requirements
+
+<Warning>
+Active drug allergies are checked against new prescriptions during e-prescribing. Ensure allergy records are complete and up to date to enable drug-allergy interaction checking.
+</Warning>
+
+## Medications
+
+The **Medications** list displays all current, past, and discontinued medications. From this list you can:
+
+- Add medications manually or from the prescriptions module
+- Mark medications as active or discontinued with a date and reason
+- View full prescription history linked to the patient's encounters
+
+See [Clinical Notes](/features/clinical-notes) for information on writing new prescriptions from within an encounter.
+
+## Patient documents
+
+OpenEMR's document management system lets you upload, categorize, and retrieve any file type for a patient.
+
+<Steps>
+  <Step title="Upload a document">
+    Go to **Documents** in the patient record sidebar. Click **Upload**, select a file from your computer, and choose a category (e.g., Lab Results, Referral Letters, Consent Forms).
+  </Step>
+  <Step title="Tag and organize">
+    Add a document date and optional note. Documents are organized by category and can be filtered by date range.
+  </Step>
+  <Step title="Download or share">
+    Click any document name to preview or download it. Documents can also be shared with the patient through the [Patient Portal](/features/patient-portal).
+  </Step>
+</Steps>
+
+<AccordionGroup>
+  <Accordion title="What file types are supported for upload?">
+    OpenEMR accepts PDF, image files (JPEG, PNG, GIF), Word documents, and plain text files. The maximum file size is determined by your PHP and server configuration (`upload_max_filesize`).
+  </Accordion>
+  <Accordion title="Can I merge duplicate patient records?">
+    Yes. Go to **Patient** > **Manage Duplicates** to search for and merge duplicate records. The merge tool combines encounter histories and demographics, preserving all clinical data under the surviving record.
+  </Accordion>
+  <Accordion title="How do I link a patient to multiple facilities?">
+    A patient's primary facility is set in their demographics. For multi-site practices, encounters can be associated with different facilities at the time of visit creation. The facility appears on claims and reports.
+  </Accordion>
+</AccordionGroup>

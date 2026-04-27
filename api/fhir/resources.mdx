@@ -1,0 +1,429 @@
+---
+title: "Supported FHIR R4 resources — OpenEMR FHIR API"
+description: "All 30+ FHIR R4 resources OpenEMR supports, organized by category — administration, clinical, diagnostic, medication, and documents — with curl examples."
+---
+
+OpenEMR supports over 30 FHIR R4 resources spanning clinical, diagnostic, medication, administrative, and document domains. Every resource is available through the base URL `https://{host}/apis/{site}/fhir` and requires a Bearer token except where noted.
+
+<Note>
+  Interactive documentation and a live test console are available in the Swagger UI at `/swagger/` on your OpenEMR installation. You can also test against the [OpenEMR online demo](https://www.open-emr.org/wiki/index.php/Development_Demo#Daily_Build_Development_Demos).
+</Note>
+
+## Resource categories
+
+<CardGroup cols={2}>
+  <Card title="Administrative" icon="users">
+    Patient, Practitioner, PractitionerRole, Organization, Location, Encounter, Appointment, Person, RelatedPerson, CareTeam, Device, Group
+  </Card>
+  <Card title="Clinical" icon="heart-pulse">
+    AllergyIntolerance, Condition, Procedure, CarePlan, Goal, DiagnosticReport (clinical notes)
+  </Card>
+  <Card title="Diagnostic" icon="flask">
+    Observation, DiagnosticReport (lab), ServiceRequest, Specimen, Media
+  </Card>
+  <Card title="Medication" icon="pill">
+    MedicationRequest, Medication, MedicationDispense, Immunization
+  </Card>
+  <Card title="Document" icon="file">
+    DocumentReference, Binary
+  </Card>
+  <Card title="Financial & other" icon="credit-card">
+    Coverage, Provenance, ValueSet
+  </Card>
+</CardGroup>
+
+## Administrative resources
+
+### Patient
+
+Read, create, update, and search patient demographics.
+
+**Supported interactions:** create, update, read, search
+
+**Search parameters:**
+
+<ParamField query="_id" type="token">
+  Filter by resource ID.
+</ParamField>
+
+<ParamField query="identifier" type="token">
+  Filter by patient identifier (e.g., MRN).
+</ParamField>
+
+<ParamField query="name" type="string">
+  Filter by any name element (family, given, etc.).
+</ParamField>
+
+<ParamField query="family" type="string">
+  Filter by family (last) name.
+</ParamField>
+
+<ParamField query="given" type="string">
+  Filter by given (first) name.
+</ParamField>
+
+<ParamField query="birthdate" type="date">
+  Filter by date of birth.
+</ParamField>
+
+<ParamField query="gender" type="token">
+  Filter by administrative gender.
+</ParamField>
+
+<ParamField query="address" type="string">
+  Filter by any address field.
+</ParamField>
+
+<ParamField query="email" type="token">
+  Filter by email address.
+</ParamField>
+
+<ParamField query="phone" type="token">
+  Filter by phone number.
+</ParamField>
+
+<ParamField query="_lastUpdated" type="date">
+  Filter by last update timestamp.
+</ParamField>
+
+<CodeGroup>
+
+```bash Read a patient
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient/123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Search by name
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient?family=Smith&given=John' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Search by identifier
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient?identifier=MRN-12345' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+</CodeGroup>
+
+### Practitioner
+
+Read and search clinician records.
+
+```bash Search practitioners
+curl -X GET 'https://localhost:9300/apis/default/fhir/Practitioner?name=Jones' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### PractitionerRole
+
+Read and search practitioner role assignments (specialty, location, organization).
+
+```bash Get practitioner roles
+curl -X GET 'https://localhost:9300/apis/default/fhir/PractitionerRole?practitioner=456' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### Other administrative resources
+
+| Resource | Description |
+|----------|-------------|
+| `Organization` | Healthcare organizations and facilities |
+| `Location` | Physical locations where care is provided |
+| `Encounter` | Patient visits and encounters |
+| `Appointment` | Scheduled appointments |
+| `Person` | People linked across patient, practitioner, and related person records |
+| `RelatedPerson` | Emergency contacts and guarantors |
+| `CareTeam` | Participants in a patient's care |
+| `Device` | Implanted or used medical devices |
+| `Group` | Patient groups (used for bulk export) |
+
+## Clinical resources
+
+### Condition
+
+Read and search conditions, including problem list items, health concerns, and diagnoses.
+
+**Search parameters:** `patient`, `category`, `clinical-status`, `code`, `_lastUpdated`
+
+<CodeGroup>
+
+```bash Get patient conditions
+curl -X GET 'https://localhost:9300/apis/default/fhir/Condition?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Filter by category
+curl -X GET 'https://localhost:9300/apis/default/fhir/Condition?patient=123&category=problem-list-item' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+</CodeGroup>
+
+**Condition categories supported:**
+- `problem-list-item` — Active problem list
+- `health-concern` — Health concerns
+- `encounter-diagnosis` — Encounter diagnoses
+
+### AllergyIntolerance
+
+Read and search allergy and intolerance records.
+
+```bash Get allergies
+curl -X GET 'https://localhost:9300/apis/default/fhir/AllergyIntolerance?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### Other clinical resources
+
+| Resource | Description |
+|----------|-------------|
+| `Procedure` | Procedures performed on the patient |
+| `CarePlan` | Care plans and clinical protocols |
+| `Goal` | Patient care goals |
+| `DiagnosticReport` (clinical notes) | Progress notes, procedure notes, and clinical reports |
+
+## Diagnostic resources
+
+### Observation
+
+Read and search observations across multiple categories.
+
+**Search parameters:** `patient`, `category`, `code`, `date`, `status`, `encounter`, `_count`, `_lastUpdated`
+
+<CodeGroup>
+
+```bash Get vital signs
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=vital-signs' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Get lab results
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=laboratory' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Get recent vitals with count
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=vital-signs&date=ge2024-01-01&_count=10' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+```bash Include Provenance
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=laboratory&_revinclude=Provenance:target' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+</CodeGroup>
+
+**Observation categories supported:**
+
+| Category | Description |
+|----------|-------------|
+| `vital-signs` | Blood pressure, heart rate, temperature, weight, etc. |
+| `laboratory` | Lab test results |
+| `social-history` | Tobacco use, alcohol use, etc. |
+| `sdoh` | Social determinants of health |
+| `survey` | Survey and questionnaire responses |
+| `procedure` | Procedure-related observations |
+| `imaging` | Imaging-related findings |
+
+### DiagnosticReport (lab)
+
+Read and search laboratory diagnostic reports.
+
+```bash Get lab diagnostic reports
+curl -X GET 'https://localhost:9300/apis/default/fhir/DiagnosticReport?patient=123&category=LAB' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### ServiceRequest
+
+Read and search lab and procedure orders.
+
+```bash Get active lab orders
+curl -X GET 'https://localhost:9300/apis/default/fhir/ServiceRequest?patient=123&status=active&category=Laboratory' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### Specimen
+
+Read and search specimen records associated with lab orders.
+
+```bash Get specimens for a patient
+curl -X GET 'https://localhost:9300/apis/default/fhir/Specimen?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+## Medication resources
+
+### MedicationRequest
+
+Read and search medication prescriptions and orders.
+
+**Search parameters:** `patient`, `status`, `intent`, `code`, `authoredon`
+
+```bash Get active medications
+curl -X GET 'https://localhost:9300/apis/default/fhir/MedicationRequest?patient=123&status=active' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### MedicationDispense
+
+Read and search medication dispense records.
+
+```bash Get dispense history
+curl -X GET 'https://localhost:9300/apis/default/fhir/MedicationDispense?patient=123&whenhandedover=ge2024-01-01' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### Immunization
+
+Read and search immunization records.
+
+```bash Get immunizations
+curl -X GET 'https://localhost:9300/apis/default/fhir/Immunization?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+### Medication
+
+Read medication resource definitions referenced by `MedicationRequest`.
+
+```bash Read a medication
+curl -X GET 'https://localhost:9300/apis/default/fhir/Medication/789' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+## Document resources
+
+### DocumentReference
+
+Read and search clinical documents. Also supports the `$docref` operation to generate CCD-A summaries on demand.
+
+```bash Search documents
+curl -X GET 'https://localhost:9300/apis/default/fhir/DocumentReference?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+#### $docref — Generate a CCD-A summary
+
+The `$docref` operation generates a Continuity of Care Document (C-CDA) for a patient, optionally filtered by date range.
+
+**Required scopes:** `patient/DocumentReference.$docref`, `patient/DocumentReference.read`, `patient/Binary.read`
+
+<CodeGroup>
+
+```bash Generate full history CCD
+curl -X POST 'https://localhost:9300/apis/default/fhir/DocumentReference/$docref' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/fhir+json' \
+  --data '{
+    "resourceType": "Parameters",
+    "parameter": [
+      {
+        "name": "patient",
+        "valueId": "123"
+      }
+    ]
+  }'
+```
+
+```bash Generate CCD for date range
+curl -X POST 'https://localhost:9300/apis/default/fhir/DocumentReference/$docref' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/fhir+json' \
+  --data '{
+    "resourceType": "Parameters",
+    "parameter": [
+      {"name": "patient", "valueId": "123"},
+      {"name": "start", "valueDate": "2024-01-01"},
+      {"name": "end", "valueDate": "2024-12-31"}
+    ]
+  }'
+```
+
+</CodeGroup>
+
+**$docref parameters:**
+
+<ParamField body="patient" type="id" required>
+  The patient ID for whom to generate the document.
+</ParamField>
+
+<ParamField body="start" type="date">
+  Start date for encounter filtering (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`).
+</ParamField>
+
+<ParamField body="end" type="date">
+  End date for encounter filtering. Omit to include all records through the present.
+</ParamField>
+
+<ParamField body="type" type="code">
+  Document type code. Defaults to the C-CDA summary of episode note (LOINC `34133-9`).
+</ParamField>
+
+The response is a `Bundle` of `DocumentReference` resources. Each entry contains an attachment URL pointing to a `Binary` resource with the C-CDA XML content.
+
+```bash Download the CCD XML
+curl -X GET 'https://localhost:9300/apis/default/fhir/Binary/98765' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -o patient-ccd.xml
+```
+
+### Binary
+
+Read raw binary content (CCD XML files, exported NDJSON files, etc.). Binary resources are referenced by URL from `DocumentReference` and bulk export manifests.
+
+## Financial resources
+
+### Coverage
+
+Read and search insurance coverage information.
+
+```bash Get coverage
+curl -X GET 'https://localhost:9300/apis/default/fhir/Coverage?patient=123' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+## Security and provenance
+
+### Provenance
+
+Read provenance records that track who created or modified a resource and when. Use `_revinclude=Provenance:target` on any resource search to retrieve provenance inline.
+
+```bash Get observations with provenance
+curl -X GET 'https://localhost:9300/apis/default/fhir/Observation?patient=123&category=laboratory&_revinclude=Provenance:target' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+## Related resources
+
+<CardGroup cols={2}>
+  <Card title="FHIR overview" icon="book" href="/api/fhir/overview">
+    Base URL, authentication, and error handling.
+  </Card>
+  <Card title="Bulk export" icon="download" href="/api/fhir/bulk-export">
+    Export all resources as NDJSON for analytics.
+  </Card>
+</CardGroup>

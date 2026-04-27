@@ -1,0 +1,229 @@
+---
+title: "Standard REST API Overview — OpenEMR"
+description: "Introduction to the OpenEMR Standard REST API: base URL, OAuth 2.0 authentication, request/response format, error handling, and available resource categories."
+---
+
+The OpenEMR Standard REST API provides direct access to OpenEMR's native data structures over HTTP. It is designed for custom integrations, administrative operations, and legacy system connectivity where FHIR interoperability is not required.
+
+<Note>
+  For new healthcare applications that need to exchange clinical data with other
+  systems, the FHIR API is recommended. Use the Standard API when you need
+  OpenEMR-specific data structures or administrative access not covered by FHIR.
+</Note>
+
+## When to use each API
+
+| Use Standard API when | Use FHIR API when |
+|---|---|
+| You need OpenEMR-native data structures | You need healthcare interoperability |
+| Integrating with existing OpenEMR workflows | Building standards-compliant applications |
+| Performing administrative or operational tasks | Exchanging clinical data with other systems |
+| Connecting legacy systems without FHIR support | Building SMART on FHIR applications |
+
+## Base URL
+
+All Standard API endpoints share a common base URL pattern:
+
+```
+https://{host}/apis/{site}/api
+```
+
+The default site name is `default`:
+
+```
+https://localhost:9300/apis/default/api
+```
+
+For multisite installations, replace `default` with your site identifier:
+
+```
+https://localhost:9300/apis/alternate/api
+```
+
+Endpoint paths follow a consistent structure:
+
+```
+{base}/{resource}
+{base}/{resource}/{uuid}
+{base}/{resource}/{uuid}/{sub-resource}
+```
+
+## Prerequisites
+
+<Steps>
+  <Step title="Enable the Standard API">
+    In OpenEMR, navigate to **Administration → Config → Connectors** and enable **Enable OpenEMR Standard REST API**.
+  </Step>
+  <Step title="Configure SSL/TLS">
+    All API endpoints require HTTPS. Set the base URL under **Administration → Config → Connectors → Site Address (required for OAuth2 and FHIR)**.
+  </Step>
+  <Step title="Register an API client">
+    Register an OAuth2 client and request the required scopes. At minimum you need `openid` and `api:oemr` plus any resource-specific scopes.
+
+    ```
+    openid api:oemr user/patient.rs user/encounter.rs
+    ```
+  </Step>
+</Steps>
+
+## Authentication
+
+Every request must include a Bearer token in the `Authorization` header. Obtain tokens via OAuth 2.0 using the Authorization Code Grant flow.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/patient' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Accept: application/json'
+```
+
+The required scope for Standard API access is `api:oemr`. Individual resources require additional scopes such as `user/patient.rs` or `user/encounter.rs`.
+
+<Warning>
+  All API communication must occur over HTTPS. Requests over plain HTTP will be
+  rejected.
+</Warning>
+
+## Request and response format
+
+All request bodies must be JSON. Set `Content-Type: application/json` on write requests. All responses are JSON.
+
+### Response envelope
+
+Every response is wrapped in a consistent envelope:
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": {}
+}
+```
+
+| Field | Description |
+|---|---|
+| `validationErrors` | Array of client-side validation errors |
+| `internalErrors` | Array of server-side errors |
+| `data` | Response payload — object for a single resource, array for a collection |
+
+### Single resource
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": {
+    "id": "1",
+    "uuid": "90cde167-7b9b-4ed1-bd55-533925cb2605",
+    "fname": "John",
+    "lname": "Smith"
+  }
+}
+```
+
+### Collection
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": [
+    { "id": "1", "fname": "John", "lname": "Smith" },
+    { "id": "2", "fname": "Jane", "lname": "Doe" }
+  ]
+}
+```
+
+## Error handling
+
+### HTTP status codes
+
+| Code | Meaning | Common cause |
+|---|---|---|
+| `200` | OK | Successful GET or PUT |
+| `201` | Created | Successful POST |
+| `400` | Bad Request | Invalid request format |
+| `401` | Unauthorized | Missing or invalid token |
+| `403` | Forbidden | Insufficient OAuth scopes |
+| `404` | Not Found | Resource UUID does not exist |
+| `422` | Unprocessable Entity | Validation failure |
+| `500` | Internal Server Error | Server-side error |
+
+### Validation error
+
+```json
+{
+  "validationErrors": [
+    "The fname field is required.",
+    "The DOB must be a date in the format Y-m-d."
+  ],
+  "internalErrors": [],
+  "data": []
+}
+```
+
+### 401 Unauthorized
+
+```json
+{
+  "error": "invalid_token",
+  "error_description": "The access token is missing"
+}
+```
+
+Include `Authorization: Bearer YOUR_TOKEN` in every request.
+
+### 403 Forbidden
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": ["Insufficient scope for requested resource"],
+  "data": []
+}
+```
+
+Request the appropriate scopes when registering your OAuth2 client.
+
+## Data formats
+
+- **UUIDs** — All resource identifiers use UUID v4 format: `90cde167-7b9b-4ed1-bd55-533925cb2605`
+- **Dates** — ISO 8601 format: `YYYY-MM-DD` (example: `2024-01-15`)
+
+## Available resources
+
+<CardGroup cols={2}>
+  <Card title="Patients" icon="user" href="/api/standard/patients">
+    Create, read, update, and search patient demographics.
+  </Card>
+  <Card title="Encounters" icon="stethoscope" href="/api/standard/encounters">
+    Manage patient visits and encounter records.
+  </Card>
+  <Card title="Appointments" icon="calendar" href="/api/standard/appointments">
+    Schedule and manage patient appointments.
+  </Card>
+  <Card title="Swagger UI" icon="code" href="https://demo.openemr.io/openemr/swagger/#/standard">
+    Interactive API explorer for all Standard API endpoints.
+  </Card>
+</CardGroup>
+
+Additional resources available through the Standard API include: facilities, practitioners, allergies, medications, medical problems, vitals, SOAP notes, insurance, documents, referrals, immunizations, procedures, drugs, and prescriptions.
+
+## Swagger documentation
+
+After enabling the API, an interactive Swagger UI is available at:
+
+```
+https://your-openemr-install/swagger/
+```
+
+Navigate to the **standard** section to explore and test all endpoints. To use OAuth2 in Swagger, set your client's redirect URI to:
+
+```
+https://your-openemr-install/swagger/oauth2-redirect.html
+```
+
+<Tip>
+  Test against the public OpenEMR demo before setting up your own environment.
+  Visit [open-emr.org](https://www.open-emr.org/wiki/index.php/Development_Demo)
+  and click the "API (Swagger) User Interface" link.
+</Tip>

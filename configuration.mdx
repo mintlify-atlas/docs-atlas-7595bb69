@@ -1,0 +1,137 @@
+---
+title: "Post-Install Configuration: APIs, Sites, and Settings"
+description: "Post-install configuration for OpenEMR: set the site address for OAuth2, enable FHIR and REST APIs, configure global settings, and understand multi-site setup."
+keywords: ["openemr configuration", "openemr settings", "enable api", "fhir api", "oauth2", "multi-site", "administration"]
+---
+
+After completing the OpenEMR installer, the next step is configuring your site through the web interface. This page covers the settings you are most likely to need: setting your public site address (required for OAuth2 and API access), enabling the FHIR R4 and REST APIs, and understanding how multi-site configuration works. All settings described here are in the **Administration → Config** (Globals) section of the web interface.
+
+<Note>
+OpenEMR stores all runtime configuration in the database, not in server config files. You do not need to edit `php.ini`, `.htaccess`, or application source files to configure the settings described here.
+</Note>
+
+## Access the admin configuration
+
+Log in to OpenEMR as an administrator, then navigate to:
+
+**Administration → Config**
+
+The Config screen is divided into tabs, each grouping related settings. The most important tabs for initial setup are **Globals**, **Connectors**, and **Portal**.
+
+## Set the site address
+
+The site address (also called the OAuth2 callback base URL) tells OpenEMR what public URL it is running at. This is required for OAuth 2.0 authorization flows, SMART on FHIR app launches, and FHIR API access.
+
+In **Administration → Config → Connectors**, find the field:
+
+**Site Address (Required for OAuth2 to work)**
+
+Set this to the full HTTPS URL of your OpenEMR instance, without a trailing slash:
+
+```
+https://your-domain.example.com
+```
+
+<Warning>
+If this field is empty or incorrect, OAuth2 token requests and SMART on FHIR app launches will fail. Set this before enabling any API.
+</Warning>
+
+For a local development environment using Docker, this defaults to:
+
+```
+https://localhost:9300
+```
+
+## Enable APIs
+
+OpenEMR's REST and FHIR APIs are disabled by default. Enable them in **Administration → Config → Connectors**.
+
+### FHIR R4 API
+
+| Setting | Description |
+|---------|-------------|
+| **Enable OpenEMR Standard FHIR REST API** | Enables the FHIR R4 endpoints at `/apis/{site}/fhir/` |
+| **Enable OpenEMR FHIR REST API Portal** | Enables patient-facing FHIR access through the patient portal |
+
+### Standard REST API
+
+| Setting | Description |
+|---------|-------------|
+| **Enable OpenEMR Standard REST API** | Enables the OpenEMR-native REST endpoints at `/apis/{site}/api/` |
+| **Enable OpenEMR REST API Portal** | Enables patient-facing REST access |
+
+### Password grant (development only)
+
+The OAuth 2.0 password grant is disabled by default. For development and testing environments only, you can enable it under **Connectors**:
+
+**Enable OAuth2 Password Grant**
+
+<Warning>
+Do not enable the password grant on production systems. It bypasses the authorization code flow and is not suitable for production use.
+</Warning>
+
+After enabling APIs, verify the FHIR capability statement is accessible (no authentication required):
+
+```bash
+curl https://your-domain.example.com/apis/default/fhir/metadata
+```
+
+## Global settings overview
+
+The **Globals** tab contains system-wide settings organized into sections. Key settings to review after installation:
+
+| Section | Settings to review |
+|---------|--------------------|
+| **Features** | Enable or disable portal, patient self-scheduling, and other features |
+| **Calendar** | Default appointment types, providers, and facility |
+| **Billing** | Currency, tax rates, statement settings |
+| **Security** | Password policy, session timeout, two-factor authentication |
+| **Email** | SMTP server settings for system notifications and patient reminders |
+
+## Multi-site configuration
+
+OpenEMR supports running multiple independent practices (tenants) from a single installation. Each site has its own database configuration, documents directory, and settings stored under `sites/{site-name}/`.
+
+The default site is called `default`. Its configuration lives at:
+
+```
+sites/default/sqlconf.php   # Database connection
+sites/default/config.php    # Site-specific overrides
+sites/default/documents/    # Patient documents
+```
+
+When making API requests, include the site name in the URL path:
+
+```
+https://your-domain.example.com/apis/default/fhir/Patient
+https://your-domain.example.com/apis/mysite/fhir/Patient
+```
+
+<Note>
+Multi-site setup requires creating additional directories under `sites/` and configuring separate database credentials for each tenant. Refer to the [Developer Guide](https://github.com/openemr/openemr/blob/master/Documentation/api/DEVELOPER_GUIDE.md#multisite-support) for details.
+</Note>
+
+## Access control and users
+
+User accounts and roles are managed in **Administration → Users** and **Administration → ACL**. OpenEMR uses phpGACL for role-based access control. After installation:
+
+1. Change the default admin password in **Administration → Users**
+2. Create provider and staff accounts as needed
+3. Assign users to appropriate roles and facilities
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="FHIR R4 API" icon="code" href="/api/fhir/overview">
+    Make FHIR R4 requests using OAuth2 access tokens after enabling the API.
+  </Card>
+  <Card title="API authentication" icon="lock" href="/api/authentication">
+    Set up OAuth 2.0 client applications and obtain access tokens.
+  </Card>
+  <Card title="Users and roles" icon="users" href="/admin/users-and-roles">
+    Create provider accounts and configure role-based access control.
+  </Card>
+  <Card title="Global settings" icon="gear" href="/admin/global-settings">
+    Explore the full range of system-wide settings available in Administration → Config.
+  </Card>
+</CardGroup>

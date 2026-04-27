@@ -1,0 +1,308 @@
+---
+title: "Patient Endpoints — OpenEMR Standard REST API"
+description: "Create, read, update, and search patient demographics using the OpenEMR Standard REST API. Includes request parameters, response fields, and curl examples."
+---
+
+The patient endpoints expose OpenEMR's `patient_data` table, allowing you to create new patients, retrieve demographics by UUID, update existing records, and search across the patient population. All operations require a valid Bearer token with the `user/patient.rs` or `user/patient.cu` scope as appropriate.
+
+<Note>
+  Patient identifiers in the Standard API are UUID v4 strings (the `uuid`
+  field), not the internal numeric `pid`. Use the UUID in URL path parameters.
+</Note>
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/apis/default/api/patient` | Search or list all patients |
+| `GET` | `/apis/default/api/patient/{puuid}` | Get a single patient by UUID |
+| `POST` | `/apis/default/api/patient` | Create a new patient |
+| `PUT` | `/apis/default/api/patient/{puuid}` | Update an existing patient |
+
+## List and search patients
+
+`GET /apis/default/api/patient`
+
+Returns a list of patients. Provide one or more query parameters to filter results. Without filters, all accessible patients are returned.
+
+### Query parameters
+
+<ParamField query="fname" type="string">
+  First name to search for. Supports partial match.
+</ParamField>
+
+<ParamField query="lname" type="string">
+  Last name to search for. Supports partial match.
+</ParamField>
+
+<ParamField query="dob" type="string">
+  Date of birth in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField query="ss" type="string">
+  Social Security Number (SSN). Exact match.
+</ParamField>
+
+<ParamField query="email" type="string">
+  Patient email address.
+</ParamField>
+
+<ParamField query="city" type="string">
+  City of residence.
+</ParamField>
+
+<ParamField query="state" type="string">
+  State of residence (two-letter abbreviation).
+</ParamField>
+
+<ParamField query="phone_home" type="string">
+  Home phone number.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```bash List all patients
+curl -X GET 'https://localhost:9300/apis/default/api/patient' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+```bash Search by name
+curl -X GET 'https://localhost:9300/apis/default/api/patient?lname=Smith&fname=John' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+```bash Search by date of birth
+curl -X GET 'https://localhost:9300/apis/default/api/patient?dob=1980-01-15' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+</CodeGroup>
+
+## Get a patient by UUID
+
+`GET /apis/default/api/patient/{puuid}`
+
+Returns the full demographics record for a single patient.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Create a patient
+
+`POST /apis/default/api/patient`
+
+Creates a new patient record. `fname`, `lname`, `DOB`, and `sex` are required. Returns the UUID of the newly created patient.
+
+### Request body
+
+<ParamField body="fname" type="string" required>
+  Patient first name.
+</ParamField>
+
+<ParamField body="lname" type="string" required>
+  Patient last name.
+</ParamField>
+
+<ParamField body="DOB" type="string" required>
+  Date of birth in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField body="sex" type="string" required>
+  Biological sex. Accepted values: `Male`, `Female`, `Unspecified`, `Unknown`.
+</ParamField>
+
+<ParamField body="title" type="string">
+  Name prefix/title (e.g., `Mr`, `Mrs`, `Dr`).
+</ParamField>
+
+<ParamField body="mname" type="string">
+  Middle name.
+</ParamField>
+
+<ParamField body="street" type="string">
+  Street address.
+</ParamField>
+
+<ParamField body="city" type="string">
+  City.
+</ParamField>
+
+<ParamField body="state" type="string">
+  State (two-letter abbreviation).
+</ParamField>
+
+<ParamField body="postal_code" type="string">
+  Postal/ZIP code.
+</ParamField>
+
+<ParamField body="phone_home" type="string">
+  Home phone number.
+</ParamField>
+
+<ParamField body="phone_cell" type="string">
+  Cell phone number.
+</ParamField>
+
+<ParamField body="email" type="string">
+  Email address.
+</ParamField>
+
+<ParamField body="ss" type="string">
+  Social Security Number.
+</ParamField>
+
+<ParamField body="pubpid" type="string">
+  External/public patient identifier (used when importing from another system).
+</ParamField>
+
+<CodeGroup>
+```bash Create patient
+curl -X POST 'https://localhost:9300/apis/default/api/patient' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "fname": "John",
+    "lname": "Smith",
+    "DOB": "1980-01-15",
+    "sex": "Male",
+    "title": "Mr",
+    "street": "123 Main St",
+    "city": "Boston",
+    "state": "MA",
+    "postal_code": "02101",
+    "phone_home": "555-867-5309",
+    "email": "john.smith@example.com"
+  }'
+```
+</CodeGroup>
+
+## Update a patient
+
+`PUT /apis/default/api/patient/{puuid}`
+
+Updates an existing patient record. Send only the fields you want to change — all other fields are left unchanged.
+
+<CodeGroup>
+```bash Update patient address
+curl -X PUT 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "street": "456 Oak Avenue",
+    "city": "Cambridge",
+    "state": "MA",
+    "postal_code": "02139"
+  }'
+```
+```bash Update contact info
+curl -X PUT 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "phone_cell": "555-123-4567",
+    "email": "john.new@example.com"
+  }'
+```
+</CodeGroup>
+
+## Response fields
+
+<ResponseField name="uuid" type="string">
+  Unique patient identifier (UUID v4). Use this value in URL path parameters for other patient endpoints.
+</ResponseField>
+
+<ResponseField name="id" type="string">
+  Internal numeric patient ID (`pid`). Prefer `uuid` for API calls.
+</ResponseField>
+
+<ResponseField name="pubpid" type="string">
+  Public/external patient identifier. Useful for cross-system reference.
+</ResponseField>
+
+<ResponseField name="fname" type="string">
+  First name.
+</ResponseField>
+
+<ResponseField name="mname" type="string">
+  Middle name.
+</ResponseField>
+
+<ResponseField name="lname" type="string">
+  Last name.
+</ResponseField>
+
+<ResponseField name="dob" type="string">
+  Date of birth in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="sex" type="string">
+  Biological sex: `Male`, `Female`, `Unspecified`, or `Unknown`.
+</ResponseField>
+
+<ResponseField name="street" type="string">
+  Street address.
+</ResponseField>
+
+<ResponseField name="city" type="string">
+  City.
+</ResponseField>
+
+<ResponseField name="state" type="string">
+  State (two-letter abbreviation).
+</ResponseField>
+
+<ResponseField name="postal_code" type="string">
+  Postal/ZIP code.
+</ResponseField>
+
+<ResponseField name="phone_home" type="string">
+  Home phone number.
+</ResponseField>
+
+<ResponseField name="phone_cell" type="string">
+  Cell phone number.
+</ResponseField>
+
+<ResponseField name="email" type="string">
+  Email address.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": {
+    "id": "1",
+    "uuid": "90cde167-7b9b-4ed1-bd55-533925cb2605",
+    "pubpid": "",
+    "fname": "John",
+    "mname": "",
+    "lname": "Smith",
+    "dob": "1980-01-15",
+    "sex": "Male",
+    "street": "123 Main St",
+    "city": "Boston",
+    "state": "MA",
+    "postal_code": "02101",
+    "phone_home": "555-867-5309",
+    "email": "john.smith@example.com"
+  }
+}
+```
+
+## Required scopes
+
+| Operation | Required scope |
+|---|---|
+| Search / list patients | `user/patient.rs` |
+| Get a single patient | `user/patient.r` |
+| Create a patient | `user/patient.c` |
+| Update a patient | `user/patient.u` |
+
+<Warning>
+  The `ss` (Social Security Number) field is sensitive. Ensure your OAuth2
+  client only requests the scopes it actually needs and that your integration
+  stores this data securely.
+</Warning>

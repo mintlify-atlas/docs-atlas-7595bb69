@@ -1,0 +1,432 @@
+---
+title: "Authorization scopes — controlling API access in OpenEMR"
+description: "SMART on FHIR v2.2.0 scope syntax, patient/user/system context prefixes, granular .cruds permissions, and scope lists for FHIR, Standard, and Portal APIs."
+---
+
+Scopes define what data your application can access and what operations it can perform. OpenEMR implements SMART on FHIR v2.2.0 scopes, which provide fine-grained control over resource types, operations, and data subsets. You declare required scopes during client registration and request them in each authorization flow.
+
+## Scope syntax
+
+### Basic format
+
+```
+{context}/{Resource}.{permissions}
+```
+
+**Components:**
+
+- `{context}` — `patient`, `user`, or `system` (see [context prefixes](#context-prefixes) below)
+- `{Resource}` — A FHIR resource type (e.g., `Patient`, `Observation`) or an OpenEMR resource name (e.g., `patient`, `encounter`)
+- `{permissions}` — One or more permission flags from the set `cruds`
+
+**Examples:**
+
+```
+patient/Patient.rs                 # Read and search a patient's own record
+user/Observation.cruds             # Full access to observations for the logged-in user
+system/Patient.rs                  # System-wide read/search across all patients
+```
+
+### Permission flags
+
+SMART on FHIR v2.2.0 uses individual characters to represent each operation. Flags must appear in `cruds` order.
+
+| Flag | Operation | HTTP method |
+|------|-----------|-------------|
+| `c` | Create | `POST` |
+| `r` | Read | `GET` (by ID) |
+| `u` | Update | `PUT`, `PATCH` |
+| `d` | Delete | `DELETE` |
+| `s` | Search | `GET` (with query params) |
+
+**Common combinations:**
+
+| Scope suffix | Use case |
+|--------------|----------|
+| `.r` | Read a single resource by ID only |
+| `.rs` | Read-only access including search |
+| `.crs` | Create, read, and search |
+| `.crud` | All write operations plus read (no search) |
+| `.cruds` | Full access |
+
+```
+# Valid — flags in cruds order
+patient/Patient.rs
+patient/Patient.crs
+user/Encounter.cruds
+
+# Invalid — wrong order
+patient/Patient.sr      # must be .rs
+patient/Encounter.duc   # must be .cud
+```
+
+### Context prefixes
+
+The context prefix determines whose data is accessible.
+
+<Tabs>
+  <Tab title="patient/">
+    Access is limited to a single patient's own data. The patient ID is returned in the token response as the `patient` claim.
+
+    **Used by:** Patient portal apps, personal health apps, mobile health applications, e-prescribing apps operating on a single patient.
+
+    ```
+    patient/Patient.rs
+    patient/Observation.rs
+    patient/MedicationRequest.rs
+    ```
+  </Tab>
+  <Tab title="user/">
+    Access is scoped to data the authenticated practitioner is authorized to see, based on their role and permissions. Covers multiple patients.
+
+    **Used by:** EHR-integrated apps, clinical decision support tools, provider-facing documentation apps.
+
+    ```
+    user/Patient.rs
+    user/Observation.cruds
+    user/Practitioner.rs
+    ```
+  </Tab>
+  <Tab title="system/">
+    Unrestricted access to all data, with no user or patient context required. Requires the Client Credentials grant with asymmetric authentication.
+
+    **Used by:** Bulk data exports, analytics platforms, backend integration services.
+
+    ```
+    system/Patient.rs
+    system/Patient.$export
+    system/Group.$export
+    ```
+
+    <Warning>
+    `system/` scopes require `private_key_jwt` client authentication. They are not available to apps using shared secrets. See [asymmetric client authentication](/api/authentication#asymmetric-client-authentication-jwks) for setup.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Required and standard scopes
+
+Every OAuth2 request should include these scopes as appropriate:
+
+| Scope | When required | Description |
+|-------|---------------|-------------|
+| `openid` | All apps | Required for OpenID Connect authentication |
+| `offline_access` | Apps needing refresh tokens | Enables refresh token issuance |
+| `fhirUser` | SMART apps | Includes the practitioner's FHIR identity in the token |
+| `launch` | EHR launch apps | Indicates the app supports EHR launch |
+| `launch/patient` | Apps needing patient context at launch | Forces patient selection at launch time |
+| `api:fhir` | FHIR API access | Required base scope for all `/fhir/` endpoints |
+| `api:oemr` | Standard REST API access | Required base scope for all `/api/` endpoints |
+| `api:port` | Patient Portal API access | Required base scope for all `/portal/` endpoints |
+
+**Minimal scope example for a FHIR app:**
+
+```
+openid api:fhir patient/Patient.rs
+```
+
+<Note>
+At least one API type scope (`api:fhir`, `api:oemr`, or `api:port`) must be included alongside any resource scopes.
+</Note>
+
+## FHIR API scopes (`api:fhir`)
+
+These scopes control access to the FHIR R4 endpoints at `/apis/{site}/fhir/`. Use the `api:fhir` base scope together with resource scopes.
+
+### Patient context scopes
+
+```
+patient/AllergyIntolerance.rs
+patient/Appointment.rs
+patient/CarePlan.rs
+patient/CareTeam.rs
+patient/Condition.rs
+patient/Coverage.rs
+patient/Device.rs
+patient/DiagnosticReport.rs
+patient/DocumentReference.rs
+patient/Encounter.rs
+patient/Goal.rs
+patient/Immunization.rs
+patient/MedicationRequest.rs
+patient/Medication.rs
+patient/MedicationDispense.rs
+patient/Observation.rs
+patient/Patient.rs
+patient/Procedure.rs
+patient/Provenance.rs
+patient/RelatedPerson.rs
+patient/ServiceRequest.rs
+patient/Specimen.rs
+patient/Binary.rs
+patient/Location.rs
+patient/Organization.rs
+patient/Person.rs
+patient/Practitioner.rs
+patient/PractitionerRole.rs
+patient/DocumentReference.$docref   # Generate CCD documents
+```
+
+### User context scopes
+
+```
+user/AllergyIntolerance.rs
+user/CarePlan.rs
+user/CareTeam.rs
+user/Condition.rs
+user/Coverage.rs
+user/Device.rs
+user/DiagnosticReport.rs
+user/DocumentReference.rs
+user/Encounter.rs
+user/Goal.rs
+user/Immunization.rs
+user/Medication.rs
+user/MedicationDispense.rs
+user/MedicationRequest.rs
+user/Observation.rs
+user/Patient.rs
+user/Practitioner.rs
+user/PractitionerRole.rs
+user/Procedure.rs
+user/Provenance.rs
+user/RelatedPerson.rs
+user/ServiceRequest.rs
+user/Specimen.rs
+user/Binary.rs
+user/Location.rs
+user/Organization.rs
+user/Person.rs
+user/DocumentReference.$docref
+```
+
+### System context scopes and bulk export
+
+```
+system/AllergyIntolerance.rs
+system/CarePlan.rs
+system/Condition.rs
+system/Encounter.rs
+system/Immunization.rs
+system/MedicationRequest.rs
+system/Observation.rs
+system/Patient.rs
+system/Procedure.rs
+# ... (mirrors user context)
+
+# Bulk export operations
+system/Patient.$export              # Patient-level export
+system/Group.$export                # Group-level export
+system/*.$export                    # System-level export
+system/*.$bulkdata-status           # Check export status
+system/Binary.read                  # Download export NDJSON files
+```
+
+**Complete scope set for bulk export:**
+
+```
+system/Group.$export system/*.$bulkdata-status system/Binary.read
+```
+
+## Standard API scopes (`api:oemr`)
+
+These scopes control access to OpenEMR-specific REST endpoints at `/apis/{site}/api/`. Use the `api:oemr` base scope with resource scopes.
+
+```
+user/allergy.cruds
+user/appointment.cruds
+user/dental_issue.cruds
+user/document.crs
+user/drug.rs
+user/encounter.crus
+user/employer.s
+user/facility.crus
+user/immunization.rs
+user/insurance.crus
+user/insurance_company.crus
+user/insurance_type.s
+user/list.r
+user/medical_problem.cruds
+user/medication.cruds
+user/message.cud
+user/patient.crus
+user/practitioner.crus
+user/prescription.rs
+user/procedure.rs
+user/product.s
+user/soap_note.crus
+user/surgery.cruds
+user/transaction.cuds
+user/vital.crus
+```
+
+## Patient Portal API scopes (`api:port`)
+
+These scopes are for the experimental Patient Portal API at `/apis/{site}/portal/`. Requires the `api:port` base scope.
+
+```
+patient/encounter.rs
+patient/patient.s
+patient/appointment.rs
+```
+
+<Warning>
+The Patient Portal API is experimental. Enable it in **Administration → Config → Connectors → Enable OpenEMR Patient Portal REST API (EXPERIMENTAL)**.
+</Warning>
+
+## Granular scopes
+
+SMART on FHIR v2.2.0 allows restricting access to a subset of a resource type using query parameters. This is the recommended approach for apps that only need specific clinical data.
+
+### Syntax
+
+```
+{context}/{Resource}.{permissions}?{parameter}={value}
+```
+
+### Supported granular scopes
+
+<AccordionGroup>
+  <Accordion title="Condition — filter by category">
+    | Scope | Data returned |
+    |-------|---------------|
+    | `patient/Condition.rs?category=http://hl7.org/fhir/us/core/CodeSystem/condition-category\|health-concern` | Health concerns only |
+    | `patient/Condition.rs?category=http://terminology.hl7.org/CodeSystem/condition-category\|encounter-diagnosis` | Encounter diagnoses only |
+    | `patient/Condition.rs?category=http://terminology.hl7.org/CodeSystem/condition-category\|problem-list-item` | Problem list items only |
+
+    ```bash
+    # App that only needs health concerns
+    curl -X POST https://localhost:9300/oauth2/default/registration \
+      -H 'Content-Type: application/json' \
+      --data '{
+        "scope": "openid patient/Patient.rs patient/Condition.rs?category=http://hl7.org/fhir/us/core/CodeSystem/condition-category|health-concern"
+      }'
+    ```
+  </Accordion>
+  <Accordion title="Observation — filter by category">
+    | Scope | Data returned |
+    |-------|---------------|
+    | `patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category\|vital-signs` | Vital signs only |
+    | `patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category\|laboratory` | Lab results only |
+    | `patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category\|social-history` | Social history |
+    | `patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category\|survey` | Survey and assessment results |
+    | `patient/Observation.rs?category=http://hl7.org/fhir/us/core/CodeSystem/us-core-category\|sdoh` | Social determinants of health |
+
+    ```bash
+    # Vital signs tracking app
+    curl -X POST https://localhost:9300/oauth2/default/registration \
+      -H 'Content-Type: application/json' \
+      --data '{
+        "scope": "openid patient/Patient.rs patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category|vital-signs"
+      }'
+    ```
+  </Accordion>
+  <Accordion title="DocumentReference — filter by category">
+    | Scope | Data returned |
+    |-------|---------------|
+    | `patient/DocumentReference.rs?category=http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category\|clinical-note` | Clinical notes only |
+
+    ```bash
+    # Clinical notes viewer
+    curl -X POST https://localhost:9300/oauth2/default/registration \
+      -H 'Content-Type: application/json' \
+      --data '{
+        "scope": "openid patient/Patient.rs patient/DocumentReference.rs?category=http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category|clinical-note"
+      }'
+    ```
+  </Accordion>
+</AccordionGroup>
+
+Granular scopes **restrict** access — a token with only `patient/Observation.rs?category=...|vital-signs` cannot access lab results. To access multiple categories, request separate scopes for each.
+
+## SMART v1 scope compatibility
+
+OpenEMR accepts SMART on FHIR v1 `.read` and `.write` scopes for backward compatibility.
+
+| V1 scope | Equivalent V2 scope | Permissions granted |
+|----------|---------------------|---------------------|
+| `patient/Patient.read` | `patient/Patient.rs` | Read and search |
+| `patient/Patient.write` | `patient/Patient.cud` | Create, update, delete |
+| `user/Observation.read` | `user/Observation.rs` | Read and search |
+| `user/Observation.write` | `user/Observation.cud` | Create, update, delete |
+
+V1 scopes continue to work and are returned unchanged in token responses. New applications should use the v2 `.cruds` syntax.
+
+## Scope examples by use case
+
+<Tabs>
+  <Tab title="Patient vital signs app">
+    A mobile app for patients to track blood pressure and weight — read-only, vital signs only.
+
+    ```
+    openid
+    offline_access
+    api:fhir
+    patient/Patient.rs
+    patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category|vital-signs
+    ```
+  </Tab>
+  <Tab title="Clinical documentation app">
+    A provider-facing app for documenting encounters, launched from the EHR.
+
+    ```
+    openid
+    fhirUser
+    launch
+    launch/patient
+    api:fhir
+    user/Patient.rs
+    user/Encounter.cruds
+    user/Condition.crs
+    user/Observation.crs
+    user/DocumentReference.crs
+    ```
+  </Tab>
+  <Tab title="Bulk analytics platform">
+    A backend service reading all patient data for population health analysis. Uses Client Credentials grant with asymmetric authentication.
+
+    ```
+    api:fhir
+    system/Patient.rs
+    system/Condition.rs
+    system/Observation.rs
+    system/MedicationRequest.rs
+    system/Encounter.rs
+    ```
+  </Tab>
+  <Tab title="Bulk data export">
+    Initiating and downloading a full FHIR bulk export.
+
+    ```
+    api:fhir
+    system/Group.$export
+    system/*.$bulkdata-status
+    system/Binary.read
+    ```
+  </Tab>
+</Tabs>
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Request minimum necessary scopes" icon="shield-check">
+    Request only the scopes your app genuinely needs. Overly broad scopes (e.g., `patient/*.cruds`) increase risk and may block ONC-compliant auto-approval.
+  </Card>
+  <Card title="Use granular scopes" icon="filter">
+    Prefer granular category filters over broad resource scopes. A vital signs app should request `patient/Observation.rs?category=...|vital-signs`, not `patient/Observation.rs`.
+  </Card>
+  <Card title="Match context to user type" icon="users">
+    Use `patient/` for patient-facing apps, `user/` for practitioner apps, and `system/` only for backend services. Do not request `system/` scopes in user-facing apps.
+  </Card>
+  <Card title="Handle partial grants gracefully" icon="circle-check">
+    The granted scopes may be fewer than requested. Check `tokenResponse.scope` before calling APIs that require specific permissions.
+  </Card>
+</CardGroup>
+
+## Revoking access
+
+Administrators can revoke API access at **Administration → System → API Clients**:
+
+- **Disable a client** — invalidates all tokens for that application immediately
+- **Revoke a user** — removes a specific user's authorization for a client
+- **Revoke a token** — invalidates a single access or refresh token using the Token Tools interface

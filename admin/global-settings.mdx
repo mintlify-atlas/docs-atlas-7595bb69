@@ -1,0 +1,142 @@
+---
+title: "Configuring Global Settings for Your Practice"
+description: "Configure practice name, address, time zone, language, REST and FHIR APIs, clinical defaults, and appearance settings in OpenEMR's Administration Config screen."
+keywords: ["openemr global settings", "administration config", "fhir api", "rest api", "practice settings", "oauth2"]
+---
+
+Global settings control practice-wide behavior in OpenEMR — from how the application looks to which APIs are enabled for external integrations. All of these settings live at **Administration → Config** and require the `admin/super` ACL permission. Settings are organized into tabs; the most important ones for initial setup are **Globals**, **Connectors**, and **Security**.
+
+<Note>
+This page covers application-level settings available in the OpenEMR web interface. Server-level configuration (PHP settings, Apache/nginx configuration, database connection strings) is managed outside OpenEMR and is not documented here.
+</Note>
+
+## Globals tab
+
+The **Globals** tab contains the core practice identity settings. These are the first settings you should configure after installation.
+
+<Steps>
+  <Step title="Set your practice name">
+    Enter your practice name in the **Practice name** field. This name appears in the application header, on printed documents, and in HL7 and FHIR resources as the organization name.
+  </Step>
+  <Step title="Set the practice address">
+    Fill in **Street address**, **City**, **State**, **Postal code**, and **Country**. These fields are required for OAuth2 and FHIR API functionality — the FHIR server uses the address to populate the `Organization` resource returned by the capability statement.
+
+    <Warning>
+    If the practice address is blank, the FHIR capability statement may return incomplete organization data, which can cause third-party FHIR clients to reject the connection.
+    </Warning>
+  </Step>
+  <Step title="Select time zone">
+    Choose your local time zone from the **Time zone** dropdown. This affects how appointment times, encounter timestamps, and audit log entries are displayed and stored.
+  </Step>
+  <Step title="Set the default language">
+    Choose the language that OpenEMR displays for all users by default. Individual users can override this in their own preferences. OpenEMR ships with translations for many languages; community-contributed translations are available from the OpenEMR project.
+  </Step>
+</Steps>
+
+## Connectors tab
+
+The **Connectors** tab controls integration with external systems, including the REST and FHIR APIs that enable patient portal apps, telehealth platforms, and EHR interoperability.
+
+### Enabling the REST API
+
+<Steps>
+  <Step title="Enable the standard REST API">
+    Check **Enable OpenEMR REST API** to activate the REST endpoints under `/apis/default/api/`. This allows third-party applications to read and write patient data using OAuth2-authenticated requests.
+  </Step>
+  <Step title="Enable the FHIR R4 API">
+    Check **Enable OpenEMR FHIR R4 API** to activate the FHIR endpoints under `/apis/default/fhir/`. FHIR is required for ONC certification, patient-directed data sharing, and many patient portal integrations.
+  </Step>
+  <Step title="Enable the Patient Portal OAuth2 API">
+    Check **Enable OpenEMR Patient Portal API** to allow the patient portal to authenticate through OAuth2. This is required if you use the built-in patient portal.
+  </Step>
+</Steps>
+
+<Note>
+Enabling these APIs does not expose them publicly on its own. Your web server configuration controls which ports and paths are accessible from the internet. Review your firewall and Apache/nginx rules before making APIs internet-facing.
+</Note>
+
+### Other connectors
+
+<AccordionGroup>
+  <Accordion title="HL7 messaging">
+    OpenEMR supports HL7 2.x messaging for lab interfaces and referral networks. Connection settings for each HL7 partner are configured in the **Connectors** tab under **Messaging**.
+  </Accordion>
+  <Accordion title="Direct messaging">
+    Direct Secure Messaging allows encrypted clinical document exchange with other providers. Enter your Direct address and certificate details in the **Direct** section of the Connectors tab.
+  </Accordion>
+  <Accordion title="Document storage">
+    By default, OpenEMR stores uploaded documents on the local filesystem. The **Document Storage** section lets you configure CouchDB as an external document store if your deployment requires it.
+  </Accordion>
+</AccordionGroup>
+
+## Appearance tab
+
+The **Appearance** tab controls the visual presentation of OpenEMR.
+
+| Setting | Effect |
+|---|---|
+| **Default theme** | Sets the color scheme applied to all users who have not chosen their own theme. |
+| **Logo** | Replaces the OpenEMR logo in the navigation bar with your practice's logo. |
+| **Login page text** | Custom text displayed on the login screen. |
+| **Items per page** | Controls the default number of rows shown in patient lists and search results. |
+
+## Clinical defaults tab
+
+The **Clinical** tab sets system-wide defaults for clinical documentation. Individual users can override most of these in their own preferences.
+
+<AccordionGroup>
+  <Accordion title="Default appointment length">
+    Sets the default duration (in minutes) for new appointments. Front desk staff can change the duration when booking, but this value pre-fills the scheduling form.
+  </Accordion>
+  <Accordion title="Default weight and height units">
+    Choose between metric and imperial units for vital signs. This affects both data entry fields and printed summaries.
+  </Accordion>
+  <Accordion title="Problem list and medication defaults">
+    Configure which coding systems (ICD-10, SNOMED, etc.) are used by default when adding problems and which drug database is used for medication lookups.
+  </Accordion>
+  <Accordion title="Encounter form defaults">
+    Set which encounter forms are pre-loaded when a provider opens a new encounter. Custom layouts configured in **Administration → Layouts** can be selected here.
+  </Accordion>
+</AccordionGroup>
+
+## Security tab
+
+The **Security** tab controls authentication and session behavior for all users.
+
+| Setting | Description |
+|---|---|
+| **Password minimum length** | Minimum number of characters required for all user passwords. |
+| **Password complexity** | Enforces uppercase, lowercase, numeric, and special character requirements. |
+| **Password expiration (days)** | Number of days before users are forced to change their password. Set to `0` to disable expiration. |
+| **Maximum login attempts** | Number of failed login attempts before an account is temporarily locked. |
+| **Session timeout (minutes)** | Idle time before a user is automatically logged out. |
+| **Require MFA** | Forces all users to enroll in multi-factor authentication on their next login. |
+
+<Tip>
+For practices subject to HIPAA, set session timeout to 15 minutes or less and enable password complexity and expiration. Document these settings in your security risk analysis.
+</Tip>
+
+## Saving settings
+
+After making changes on any tab, scroll to the bottom of the page and click **Save**. Settings on different tabs are saved independently — clicking **Save** on the Globals tab does not save changes you made on the Connectors tab.
+
+<Warning>
+Some settings, particularly changes to API enablement and session timeout, take effect immediately for all active sessions. Notify staff before making changes during business hours.
+</Warning>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Users and roles" icon="users" href="/admin/users-and-roles">
+    Manage user accounts and access groups, including password reset and MFA enrollment.
+  </Card>
+  <Card title="Facility setup" icon="hospital" href="/admin/facility-setup">
+    Configure the clinic locations referenced by the practice address settings.
+  </Card>
+  <Card title="Database upgrades" icon="database" href="/admin/database-upgrades">
+    Run database schema upgrades after updating OpenEMR to a new version.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore the REST and FHIR API endpoints enabled by the Connectors settings.
+  </Card>
+</CardGroup>

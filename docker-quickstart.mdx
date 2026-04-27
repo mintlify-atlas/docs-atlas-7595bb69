@@ -1,0 +1,228 @@
+---
+title: "Run OpenEMR with Docker Compose for Dev and Production"
+description: "Start OpenEMR in minutes using Docker Compose. Covers the easy development environment and production setup with the official openemr/openemr Docker image."
+keywords: ["openemr docker", "docker compose", "openemr container", "docker quickstart", "development environment"]
+---
+
+OpenEMR provides official Docker images on Docker Hub under the `openemr/openemr` repository. There are two categories: production images tagged by version (e.g., `8.1.1` or `latest`) and development images in the `flex` series used for local development. This page covers how to start each environment using the Docker Compose configurations included in the OpenEMR source repository.
+
+<Note>
+The default credentials in both environments are `admin` / `pass`. Change the admin password immediately before using OpenEMR with real patient data.
+</Note>
+
+## Development environment
+
+The easy development environment is the recommended way to work on OpenEMR locally. It mounts your local source tree into the container so file changes appear after a page refresh — no rebuild required.
+
+### Prerequisites
+
+- [Docker](https://docs.docker.com/install/) with Docker Compose v2
+- The OpenEMR source repository cloned locally
+
+### Start the development environment
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/openemr/openemr.git
+    cd openemr
+    ```
+  </Step>
+
+  <Step title="Start the stack">
+    Navigate to the easy development directory and bring up all services:
+
+    ```bash
+    cd docker/development-easy
+    docker compose up
+    ```
+
+    The first run downloads images and configures the database. When you see the following output, OpenEMR is ready:
+
+    ```
+    openemr_1  | Starting cron daemon!
+    openemr_1  | Starting apache!
+    ```
+
+    To run in the background, use the detached flag:
+
+    ```bash
+    docker compose up --detach --wait
+    ```
+  </Step>
+
+  <Step title="Open OpenEMR">
+    Navigate to OpenEMR in your browser:
+
+    | URL | Protocol |
+    |-----|----------|
+    | `http://localhost:8300/` | HTTP |
+    | `https://localhost:9300/` | HTTPS (self-signed cert) |
+
+    Log in with username `admin` and password `pass`.
+  </Step>
+</Steps>
+
+### Development services
+
+The development stack starts several additional services:
+
+| Service | URL | Purpose |
+|---------|-----|---------|
+| OpenEMR | `http://localhost:8300` | Main application |
+| OpenEMR (HTTPS) | `https://localhost:9300` | HTTPS with self-signed cert |
+| phpMyAdmin | `http://localhost:8310` | Database UI |
+| MySQL / MariaDB | `localhost:8320` | Direct DB access |
+| CouchDB | `http://localhost:5984` | Document storage |
+| Mailpit | `http://localhost:8025` | Email capture (dev) |
+| Selenium | `http://localhost:4444` | Browser automation |
+
+To connect directly to the database, use `username: openemr` and `password: openemr`.
+
+### Running tests
+
+Tests run inside the container using the built-in `devtools` script:
+
+```bash
+# Run all tests
+docker compose exec openemr /root/devtools clean-sweep-tests
+
+# Individual test suites
+docker compose exec openemr /root/devtools unit-test
+docker compose exec openemr /root/devtools api-test
+docker compose exec openemr /root/devtools e2e-test
+docker compose exec openemr /root/devtools services-test
+
+# View the PHP error log
+docker compose exec openemr /root/devtools php-log
+```
+
+<Tip>
+Install [openemr-cmd](https://github.com/openemr/openemr-devops/tree/master/utilities/openemr-cmd) for shorter commands that work from any directory, such as `openemr-cmd ut` for unit tests.
+</Tip>
+
+---
+
+## Production environment
+
+The production Docker Compose file uses the `openemr/openemr:latest` image and is designed for self-hosted deployments. Review and customize it before running in production.
+
+### Start the production stack
+
+<Steps>
+  <Step title="Get the production compose file">
+    Copy the production compose file from the repository, or create your own `docker-compose.yml`:
+
+    <CodeGroup>
+
+    ```yaml docker-compose.yml
+    services:
+      mysql:
+        restart: always
+        image: mariadb:11.8.6
+        command: ['mariadbd', '--character-set-server=utf8mb4']
+        volumes:
+          - databasevolume:/var/lib/mysql
+        environment:
+          MYSQL_ROOT_PASSWORD: root
+        healthcheck:
+          test: [CMD, /usr/local/bin/healthcheck.sh, --su-mysql, --connect, --innodb_initialized]
+          start_period: 1m
+          start_interval: 10s
+          interval: 1m
+          timeout: 5s
+          retries: 3
+
+      openemr:
+        restart: always
+        image: openemr/openemr:latest
+        ports:
+          - 80:80
+          - 443:443
+        volumes:
+          - logvolume01:/var/log
+          - sitevolume:/var/www/localhost/htdocs/openemr/sites
+        environment:
+          MYSQL_HOST: mysql
+          MYSQL_ROOT_PASS: root
+          MYSQL_USER: openemr
+          MYSQL_PASS: openemr
+          OE_USER: admin
+          OE_PASS: pass
+        depends_on:
+          mysql:
+            condition: service_healthy
+
+    volumes:
+      logvolume01: {}
+      sitevolume: {}
+      databasevolume: {}
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Customize credentials">
+    Before starting, change the following environment variables to secure values:
+
+    - `MYSQL_ROOT_PASSWORD` — MySQL root password
+    - `MYSQL_PASS` — OpenEMR database user password
+    - `OE_PASS` — OpenEMR admin password
+
+    <Warning>
+    Never use the default credentials (`pass`, `root`, `openemr`) in a production environment. Change them before the first startup.
+    </Warning>
+  </Step>
+
+  <Step title="Start the stack">
+    ```bash
+    docker compose up --detach
+    ```
+
+    Initial startup takes approximately 5–10 minutes while the database is initialized. OpenEMR will be available at `http://your-server/` and `https://your-server/` once ready.
+  </Step>
+</Steps>
+
+### Production image tags
+
+| Tag | Description |
+|-----|-------------|
+| `latest` | Most recent stable release |
+| `8.1.1` | Specific version pin (recommended for production) |
+| `dev` | Nightly build from `master` branch |
+| `flex` | Flexible development image |
+
+Pin to a specific version tag in production to control when you upgrade:
+
+```yaml
+image: openemr/openemr:8.1.1
+```
+
+### Environment variables
+
+The OpenEMR Docker image is configured entirely through environment variables:
+
+| Variable | Description |
+|----------|-------------|
+| `MYSQL_HOST` | MySQL/MariaDB hostname |
+| `MYSQL_ROOT_PASS` | MySQL root password (used for initial setup) |
+| `MYSQL_USER` | OpenEMR database username (default: `openemr`) |
+| `MYSQL_PASS` | OpenEMR database password (default: `openemr`) |
+| `OE_USER` | Initial admin username (default: `admin`) |
+| `OE_PASS` | Initial admin password (default: `pass`) |
+| `OPENEMR_SETTING_*` | Override any OpenEMR global setting via environment |
+
+The `OPENEMR_SETTING_` prefix maps directly to OpenEMR global settings. For example, to set the site address for OAuth2:
+
+```yaml
+environment:
+  OPENEMR_SETTING_site_addr_oath: 'https://your-domain.example.com'
+  OPENEMR_SETTING_rest_fhir_api: 1
+  OPENEMR_SETTING_rest_api: 1
+```
+
+---
+
+## Next steps
+
+After OpenEMR is running, see [Configuration](/configuration) to set your site address, enable APIs, and configure your practice.

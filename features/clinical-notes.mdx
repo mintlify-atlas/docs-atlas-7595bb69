@@ -1,0 +1,175 @@
+---
+title: "Clinical Notes — Encounters, Prescriptions, and Orders"
+description: "Document visits with SOAP notes, prescribe medications, manage lab orders, record immunizations, and use clinical decision support alerts in OpenEMR."
+keywords: ["openemr", "clinical notes", "encounter documentation", "SOAP notes", "e-prescribing", "lab orders", "immunizations", "clinical decision support", "templates"]
+---
+
+OpenEMR's clinical documentation tools let providers create structured encounter notes, sign and lock them, order labs, prescribe medications electronically, and track immunizations — all within a single patient record. This page describes each documentation workflow from the clinician's perspective, covering everything from opening a new encounter to applying clinical decision support alerts.
+
+## Encounters overview
+
+An encounter represents a single clinical visit or interaction. Each encounter has its own date, provider, facility, and set of documentation forms. Encounters are the primary container for clinical notes, orders, and billing codes.
+
+<CardGroup cols={2}>
+  <Card title="Create encounter" icon="plus">
+    Start a new encounter for any patient visit, phone call, or clinical interaction.
+  </Card>
+  <Card title="Encounter forms" icon="file-lines">
+    Attach structured forms (SOAP, vitals, review of systems) to capture clinical data.
+  </Card>
+  <Card title="Sign and lock" icon="signature">
+    Providers digitally sign completed encounters to finalize the note and prevent edits.
+  </Card>
+  <Card title="Billing codes" icon="tag">
+    Add ICD-10 and CPT codes directly from the encounter to generate the superbill.
+  </Card>
+</CardGroup>
+
+## Creating and documenting an encounter
+
+<Steps>
+  <Step title="Open a new encounter">
+    From the patient record, click **New Encounter** (or go to **Clinical** > **New Encounter**). Select the encounter date, facility, visit category (e.g., outpatient ambulatory), and rendering provider.
+  </Step>
+  <Step title="Record vitals">
+    Click **Vitals** in the encounter form list. Enter the patient's blood pressure, heart rate, temperature, weight, height, and oxygen saturation. Vitals are stored as discrete data and can be trended over time.
+  </Step>
+  <Step title="Write the clinical note">
+    Click **SOAP Note** (or your practice's custom note template). Complete the Subjective, Objective, Assessment, and Plan sections. OpenEMR supports free-text entry and structured fields.
+  </Step>
+  <Step title="Add diagnoses and procedures">
+    From the **Coding** section or **Fee Sheet**, search for and add ICD-10 diagnoses and CPT procedure codes. These link the clinical note to the billing record.
+  </Step>
+  <Step title="Attach additional forms">
+    Use the **Add Form** dropdown to attach supplemental forms — such as review of systems, physical exam, or specialty-specific templates — to the same encounter.
+  </Step>
+</Steps>
+
+<Note>
+Encounters default to the **AMB** (outpatient ambulatory care) class. For hospital or emergency visits, change the class in the encounter header to reflect the correct care setting for accurate claim generation.
+</Note>
+
+## Signing and locking encounters
+
+When documentation is complete, the provider must sign the encounter to finalize it.
+
+<Steps>
+  <Step title="Review the encounter">
+    Scroll through all forms attached to the encounter to confirm accuracy.
+  </Step>
+  <Step title="Sign the encounter">
+    Click **Sign** (or **Sign and Lock**) at the top of the encounter. Enter your credentials if prompted. Your name, title, and timestamp are recorded on the note.
+  </Step>
+  <Step title="Addendum (if changes are needed)">
+    A signed and locked encounter cannot be edited directly. To correct a signed note, click **Addendum** to append a dated correction while preserving the original signed content.
+  </Step>
+</Steps>
+
+<Warning>
+Once an encounter is signed and locked, the original note is read-only. This ensures audit integrity for compliance and legal purposes. Use addendums for all corrections after signing.
+</Warning>
+
+## Note templates
+
+OpenEMR supports customizable encounter form templates to standardize documentation across your practice.
+
+- Templates are managed under **Admin** > **Forms** > **Layout-Based Forms**.
+- Specialty practices can create custom forms with structured fields, dropdowns, and checkboxes.
+- Templates can be pre-populated with default text to speed up documentation.
+
+## Prescribing medications
+
+<Steps>
+  <Step title="Open the prescriptions form">
+    From within an encounter (or from the patient's **Medications** section), click **New Prescription** or **Prescribe**.
+  </Step>
+  <Step title="Search for the medication">
+    Type the drug name into the search field. OpenEMR searches the formulary and returns matching drugs with dosage options.
+  </Step>
+  <Step title="Enter prescription details">
+    Select the drug, dose, route, frequency, quantity, and number of refills. Add any special instructions for the pharmacist or patient.
+  </Step>
+  <Step title="Check interactions">
+    OpenEMR automatically checks the new prescription against the patient's active drug list and known allergies. Review any alerts before proceeding.
+  </Step>
+  <Step title="Send electronically or print">
+    For e-prescribing, select the patient's preferred pharmacy and click **Send**. For practices without e-prescribing enabled, print the prescription or generate a PDF.
+  </Step>
+</Steps>
+
+<Tip>
+Enable the **Surescripts** integration under **Admin** > **Globals** > **E-Prescribing** to support electronic prescribing, including controlled substances (EPCS) where your state permits.
+</Tip>
+
+## Lab orders and results
+
+<Steps>
+  <Step title="Create a lab order">
+    From the encounter, click **Procedure Order** or go to **Clinical** > **Order Results**. Select the ordering provider, lab facility, and the tests to order.
+  </Step>
+  <Step title="Transmit the order">
+    If your lab interface is configured, orders transmit electronically to the lab. Otherwise, print the order for the patient to take to the lab.
+  </Step>
+  <Step title="Receive and review results">
+    Incoming results appear in the provider's **Order Results** inbox. Results are attached to the patient record and can be associated with the originating encounter.
+  </Step>
+  <Step title="Notify the patient">
+    Use the **Patient Portal** messaging feature to send the patient their results. See [Patient Portal](/features/patient-portal) for details.
+  </Step>
+</Steps>
+
+## Immunization records
+
+OpenEMR maintains a complete immunization history for each patient, supporting VIS tracking and CVX/MVX coding for interoperability.
+
+<Steps>
+  <Step title="Open immunization records">
+    From the patient record, go to **Medical Record** > **Immunizations** or click **Immunizations** in the encounter sidebar.
+  </Step>
+  <Step title="Add an immunization">
+    Click **Add Immunization**. Enter the vaccine name (CVX code), administration date, lot number, expiration date, manufacturer (MVX code), and the route and site of administration.
+  </Step>
+  <Step title="Record primary source">
+    Indicate whether the immunization was administered at your facility (primary source) or reported by the patient from an external record.
+  </Step>
+  <Step title="Generate immunization report">
+    Use **Reports** > **Clinical** > **Immunization Registry** to export immunization records for state registry submission.
+  </Step>
+</Steps>
+
+## Clinical decision support
+
+OpenEMR includes rule-based clinical decision support (CDS) that fires alerts during patient encounters.
+
+<CardGroup cols={2}>
+  <Card title="Preventive care reminders" icon="bell">
+    Alerts for overdue screenings (e.g., mammography, colonoscopy) based on patient age, sex, and last completed date.
+  </Card>
+  <Card title="Chronic disease management" icon="heart-pulse">
+    Reminders for HbA1c testing, blood pressure checks, and medication refills for patients with diabetes, hypertension, and other chronic conditions.
+  </Card>
+  <Card title="Drug interaction alerts" icon="triangle-exclamation">
+    Warnings when a newly prescribed medication interacts with an existing drug or a known allergy.
+  </Card>
+  <Card title="Quality measure tracking" icon="chart-line">
+    Track compliance with clinical quality measures (CQMs) required for value-based care programs and Meaningful Use reporting.
+  </Card>
+</CardGroup>
+
+CDS rules are managed under **Admin** > **Rules** > **Clinical Decision Rules**. You can enable, disable, or customize individual rules for your practice's protocols.
+
+## Document attachments and templates
+
+Attach external documents to an encounter — such as referral letters, imaging reports, or consent forms — using the **Documents** panel in the encounter sidebar. Attached documents are stored in the patient's document library and linked to the specific encounter for easy retrieval.
+
+<AccordionGroup>
+  <Accordion title="Can multiple providers co-sign an encounter?">
+    Yes. A supervising physician can co-sign a note created by a resident or mid-level provider. After the primary author signs, the supervising provider opens the encounter and applies their own signature via the **Addendum** or **Co-Sign** option.
+  </Accordion>
+  <Accordion title="How do I use encounter templates for common visit types?">
+    Go to **Admin** > **Forms** > **Layout-Based Forms** to create or import templates for specific visit types. Once created, templates appear in the **Add Form** dropdown within any encounter.
+  </Accordion>
+  <Accordion title="Does OpenEMR support voice-to-text for note entry?">
+    OpenEMR does not include built-in voice recognition, but the free-text fields in encounter forms are compatible with browser-based and system-level voice-to-text tools (e.g., your operating system's dictation feature).
+  </Accordion>
+</AccordionGroup>

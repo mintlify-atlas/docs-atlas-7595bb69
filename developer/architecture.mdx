@@ -1,0 +1,209 @@
+---
+title: "OpenEMR Architecture and Technology Stack"
+description: "A guide to OpenEMR's project structure, technology stack, service layer pattern, event system, and core design principles for new contributors."
+keywords: ["openemr architecture", "php structure", "laminas", "symfony", "service layer", "event system"]
+---
+
+OpenEMR is a large PHP application that spans two eras: legacy procedural code accumulated over two decades, and a modern object-oriented layer being built on top of it. Understanding the boundary between the two is essential before writing or reviewing any code.
+
+## Project structure
+
+The repository is organized by layer and purpose:
+
+```
+/src/              Modern PSR-4 code (OpenEMR\ namespace)
+/library/          Legacy procedural PHP code
+/interface/        Web UI controllers and templates
+/templates/        Smarty/Twig templates
+/tests/            Test suite (unit, e2e, api, services)
+/sql/              Database schema and migrations
+/public/           Static assets
+/docker/           Docker configurations
+/modules/          Custom and third-party modules
+```
+
+<Note>
+All new code belongs in `/src/`. The `/library/` directory is legacy — do not add new files there or use existing patterns from it as a model for new code.
+</Note>
+
+### `/src/` subdirectories
+
+The `/src/` tree follows PSR-4 autoloading under the `OpenEMR\` namespace root. Key namespaces mirror the subdirectory layout:
+
+<CardGroup cols={2}>
+  <Card title="Services" icon="gear">
+    `OpenEMR\Services` — business logic services that extend `BaseService`. The primary home for new feature logic.
+  </Card>
+  <Card title="RestControllers" icon="plug">
+    `OpenEMR\RestControllers` — REST API controllers. Routes are registered in `_rest_routes.inc.php`.
+  </Card>
+  <Card title="Events" icon="bolt">
+    `OpenEMR\Events` — Symfony EventDispatcher event classes and listeners for the application event bus.
+  </Card>
+  <Card title="FHIR" icon="heart-pulse">
+    `OpenEMR\FHIR` — FHIR R4 resource mapping, services, and validators.
+  </Card>
+  <Card title="Entities" icon="database">
+    `OpenEMR\Entities` — Doctrine ORM entity classes and repository definitions.
+  </Card>
+  <Card title="Common" icon="cubes">
+    `OpenEMR\Common` — Shared utilities, ACL helpers, logging, and crypto primitives used across the codebase.
+  </Card>
+</CardGroup>
+
+## Technology stack
+
+<Tabs>
+  <Tab title="Backend">
+    | Component | Version | Role |
+    |-----------|---------|------|
+    | PHP | 8.2+ | Server-side language |
+    | Laminas MVC | — | Application framework |
+    | Symfony components | — | DI container, EventDispatcher, ParameterBag |
+    | Doctrine DBAL | 4.x | Database abstraction layer |
+    | Twig | 3.x | Modern template engine |
+    | Smarty | 4.5 | Legacy template engine |
+  </Tab>
+  <Tab title="Frontend">
+    | Component | Version | Role |
+    |-----------|---------|------|
+    | Angular | 1.8 | SPA modules |
+    | jQuery | 3.7 | DOM manipulation, AJAX |
+    | Bootstrap | 4.6 | UI framework |
+    | Gulp | 4 | Asset build pipeline |
+    | SASS | — | CSS preprocessor |
+  </Tab>
+  <Tab title="Testing & analysis">
+    | Tool | Version | Role |
+    |------|---------|------|
+    | PHPUnit | 11 | PHP unit and integration tests |
+    | Jest | 29 | JavaScript tests |
+    | PHPStan | level 10 | Static analysis |
+    | Rector | — | Automated code modernization |
+  </Tab>
+</Tabs>
+
+<Warning>
+The frontend uses Angular 1.8 (AngularJS), not Angular 2+. Do not install or import `@angular/*` packages — they are incompatible.
+</Warning>
+
+## Service layer pattern
+
+Business logic lives in services that extend `BaseService`. The base class provides database access, common query helpers, and a standard constructor contract.
+
+```php
+namespace OpenEMR\Services;
+
+class ExampleService extends BaseService
+{
+    public const TABLE_NAME = "table_name";
+
+    public function __construct()
+    {
+        parent::__construct(self::TABLE_NAME);
+    }
+}
+```
+
+Services in `/src/Services/` cover appointments, billing, patients, encounters, FHIR resources, and more. When adding a feature, check whether a relevant service already exists before creating a new one.
+
+## Event system
+
+OpenEMR uses Symfony EventDispatcher for application-wide events. Events are plain PHP objects defined in `OpenEMR\Events`. Listeners are registered in the service container configuration.
+
+```php
+// Dispatching an event
+$event = new PatientUpdatedEvent($patientData);
+$this->eventDispatcher->dispatch($event, PatientUpdatedEvent::EVENT_HANDLE);
+
+// A listener
+public function onPatientUpdated(PatientUpdatedEvent $event): void
+{
+    // React to the change
+}
+```
+
+The event system is the correct integration point for module authors and for cross-cutting concerns like audit logging and notifications. Avoid calling service methods directly across module boundaries — dispatch an event instead.
+
+## REST API routing
+
+REST routes are registered in `_rest_routes.inc.php` at the repository root. Each route maps an HTTP method and path to a controller class in `OpenEMR\RestControllers`. Authentication and authorization are handled by middleware before the controller is invoked.
+
+```php
+// Pattern in _rest_routes.inc.php
+"GET /api/patient/:pid" => function () {
+    RestConfig::authorization_check("patients", "demo");
+    $return = (new PatientRestController())->getOne(UuidRegistry::uuidToBytes($_REQUEST['pid']));
+    RestConfig::apiLog($return);
+    return $return;
+},
+```
+
+## Design principles
+
+OpenEMR's codebase predates modern PHP by many years. The patterns you see in legacy code exist for historical reasons, not as a model to follow. The standards below apply to all new code.
+
+<Tabs>
+  <Tab title="Strict typing">
+    Every new PHP file starts with `declare(strict_types=1)`. All properties, parameters, and return types must have native type declarations. PHPDoc types are reserved for information native types cannot express (generics, array shapes).
+  </Tab>
+  <Tab title="Dependency injection">
+    Inject all dependencies through the constructor. Never use `new` for services inside business logic, never call static service locators, and never read from `$GLOBALS`, `$_SESSION`, or `$_GET` in application code. Use PSR-7 request objects and framework abstractions instead.
+  </Tab>
+  <Tab title="Immutability">
+    Use `readonly` classes or properties for value objects, DTOs, and configuration. Prefer `DateTimeImmutable` over `DateTime`. Use wither methods (returning a new instance) rather than setters on value objects.
+  </Tab>
+  <Tab title="Domain primitives">
+    Wrap primitive values in typed classes when two primitives of the same PHP type could be confused. For example, `PatientId` and `EncounterId` are both `int`s — wrapping prevents silent argument transposition bugs.
+
+    ```php
+    final readonly class PatientId
+    {
+        public function __construct(public int $value)
+        {
+            if ($value <= 0) {
+                throw new \DomainException('Patient ID must be positive');
+            }
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="PSR standards">
+    | Standard | Purpose |
+    |----------|---------|
+    | PSR-1 | Basic coding standard |
+    | PSR-3 | Logger interface |
+    | PSR-4 | Autoloading |
+    | PSR-11 | Container interface |
+    | PER-CS 3.0 | Coding style (supersedes PSR-12) |
+  </Tab>
+</Tabs>
+
+### Database access
+
+Use `QueryUtils` for queries. New schema changes must use Doctrine Migrations — do not write raw `ALTER TABLE` statements in PHP. Never instantiate database connections directly; use `DatabaseConnectionFactory`.
+
+For global settings, use `OEGlobalsBag` (which extends Symfony `ParameterBag`) instead of `$GLOBALS`. Use the typed getters: `getString($key)`, `getInt($key)`, `getBoolean($key)`.
+
+### Template engines
+
+OpenEMR uses two template engines. Check the file extension to know which applies:
+
+| Extension | Engine | Where used |
+|-----------|--------|------------|
+| `.twig` | Twig 3.x | New UI components, emails |
+| `.html` / `.tpl` | Smarty 4.5 | Legacy screens |
+| `.php` | Inline PHP | Oldest legacy views |
+
+Write new templates in Twig. Do not add new Smarty templates.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Local development" icon="laptop" href="/developer/local-development">
+    Set up the Docker development environment and build tools.
+  </Card>
+  <Card title="Testing" icon="flask-vial" href="/developer/testing">
+    Run unit, API, and end-to-end test suites.
+  </Card>
+</CardGroup>

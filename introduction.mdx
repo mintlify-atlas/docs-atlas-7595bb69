@@ -1,0 +1,85 @@
+---
+title: "OpenEMR 8.1.1 — Open Source EHR and Practice Management"
+description: "OpenEMR is a free, open source electronic health records and medical practice management application used by healthcare providers worldwide."
+keywords: ["openemr", "ehr", "electronic health records", "practice management", "open source", "fhir", "healthcare"]
+---
+
+OpenEMR is the world's most widely used open source electronic health records (EHR) and medical practice management application. Version 8.1.1 brings full FHIR R4 and US Core 8.0 compliance, a standards-compliant REST API, and integrated scheduling, billing, clinical documentation, and patient portal — all under the GNU GPL v3 license. It runs on Linux, Windows, macOS, and Docker.
+
+## Who uses OpenEMR
+
+OpenEMR serves a broad range of healthcare settings:
+
+- Independent physician practices and small clinics
+- Community health centers and federally qualified health centers (FQHCs)
+- Hospitals and multi-site healthcare organizations
+- International healthcare providers across more than 100 countries
+- Developers and researchers building healthcare applications
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Electronic health records" icon="notes-medical" href="/features/clinical-notes">
+    Complete clinical documentation including SOAP notes, problem lists, medication management, allergies, and e-prescribing.
+  </Card>
+  <Card title="Practice management" icon="calendar" href="/features/scheduling">
+    Appointment scheduling, provider calendars, patient reminders, and multi-facility support.
+  </Card>
+  <Card title="Electronic billing" icon="file-invoice-dollar" href="/features/billing">
+    Insurance claims, electronic remittance, fee schedules, and payment tracking.
+  </Card>
+  <Card title="Patient portal" icon="laptop-medical" href="/features/patient-portal">
+    Secure online access for patients to view records, request appointments, and message providers.
+  </Card>
+  <Card title="FHIR R4 API" icon="code" href="/api/fhir/overview">
+    Standards-compliant FHIR R4 API with US Core 8.0 support for interoperability and app integration.
+  </Card>
+  <Card title="SMART on FHIR" icon="rocket" href="/api/fhir/smart-on-fhir">
+    Launch SMART on FHIR v2.2.0 applications directly from the OpenEMR EHR context.
+  </Card>
+</CardGroup>
+
+## Standards and compliance
+
+OpenEMR meets key US and international healthcare interoperability standards required for ONC certification and payer integration:
+
+| Standard | Version | Status |
+|----------|---------|--------|
+| FHIR | R4 (4.0.1) | Full support |
+| US Core | 8.0 | Compliant |
+| SMART on FHIR | v2.2.0 | Certified |
+| Bulk Data | v1.0 | Implemented |
+| USCDI | v1 | Supported |
+| OAuth 2.0 / OIDC | — | Full support |
+| ONC Cures Update | — | Compliant |
+
+## Technology stack
+
+OpenEMR is built on a modern, open source technology stack:
+
+- **PHP 8.2+** with Laminas MVC and Symfony components
+- **MariaDB / MySQL** for data storage, managed via Doctrine DBAL
+- **Apache** as the primary web server
+- **Angular 1.8, jQuery 3.7, Bootstrap 4.6** for the frontend
+- **Twig 3.x** for modern templates
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="server" href="/installation">
+    Install OpenEMR on Linux or another server platform with step-by-step instructions.
+  </Card>
+  <Card title="Docker quickstart" icon="docker" href="/docker-quickstart">
+    Get OpenEMR running in minutes using Docker Compose for development or production.
+  </Card>
+  <Card title="Post-install configuration" icon="gear" href="/configuration">
+    Configure your site, enable APIs, and set up multi-site support after installation.
+  </Card>
+  <Card title="API reference" icon="plug" href="/api/overview">
+    Explore the FHIR R4 and Standard REST APIs for integrations and custom development.
+  </Card>
+</CardGroup>
+
+<Note>
+OpenEMR is free to download, use, and modify under the GNU GPL v3 license. Community support is available at [community.open-emr.org](https://community.open-emr.org). Professional support options are listed at [open-emr.org](https://www.open-emr.org/wiki/index.php/OpenEMR_Support_Guide).
+</Note>

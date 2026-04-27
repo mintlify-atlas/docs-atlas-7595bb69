@@ -1,0 +1,236 @@
+---
+title: "Set Up a Local OpenEMR Development Environment"
+description: "Get OpenEMR running locally with Docker Compose, install PHP and Node build tools, configure code quality checks, and set up pre-commit hooks."
+keywords: ["openemr local development", "docker compose", "phpstan", "phpcs", "pre-commit", "build"]
+---
+
+The recommended way to develop OpenEMR is with the Docker-based easy development environment. It mounts your local source tree into the container so most changes appear after a browser refresh, without any rebuild step.
+
+## Prerequisites
+
+- [Docker](https://docs.docker.com/install/) with Docker Compose v2
+- [Git](https://git-scm.com/downloads)
+- PHP 8.2+ and Node.js (for running code quality tools directly on the host)
+
+## Starting the environment
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    [Fork openemr/openemr](https://github.com/openemr/openemr/fork) on GitHub, then clone your fork:
+
+    ```bash
+    git clone https://github.com/YOUR_USERNAME/openemr.git
+    cd openemr
+    ```
+
+    Add the upstream remote so you can pull in future changes:
+
+    ```bash
+    git remote add upstream https://github.com/openemr/openemr.git
+    ```
+  </Step>
+
+  <Step title="Start the Docker stack">
+    Navigate to the easy development directory and bring up all services. The `--wait` flag blocks until every container is healthy:
+
+    ```bash
+    cd docker/development-easy
+    docker compose up --detach --wait
+    ```
+
+    The first start downloads images and initializes the database. This typically takes two to five minutes.
+  </Step>
+
+  <Step title="Open OpenEMR">
+    Once the stack is healthy, OpenEMR is available at:
+
+    | URL | Description |
+    |-----|-------------|
+    | `http://localhost:8300/` | HTTP |
+    | `https://localhost:9300/` | HTTPS (self-signed certificate) |
+
+    Log in with username `admin` and password `pass`.
+
+    <Warning>
+    Never use these default credentials with real patient data. Change the admin password before using OpenEMR in any non-development context.
+    </Warning>
+  </Step>
+</Steps>
+
+## Development services
+
+The stack starts several services alongside OpenEMR:
+
+| Service | URL | Purpose |
+|---------|-----|---------|
+| OpenEMR | `http://localhost:8300` | Main application (HTTP) |
+| OpenEMR TLS | `https://localhost:9300` | Main application (HTTPS) |
+| phpMyAdmin | `http://localhost:8310` | Database management UI |
+| MySQL | `localhost:8320` | Direct database access |
+| Mailpit | `http://localhost:8025` | Email capture for development |
+| Selenium | `http://localhost:4444` | Browser automation for e2e tests |
+
+To connect directly to MySQL, use `username: openemr` and `password: openemr`.
+
+## Installing dependencies
+
+Most dependency installation happens automatically inside the container on first start. If you need to reinstall after changing `composer.json` or `package.json`, run these from the repository root on the host:
+
+<CodeGroup>
+
+```bash PHP dependencies
+composer install --no-dev
+composer dump-autoload -o
+```
+
+```bash Node dependencies
+npm install
+```
+
+</CodeGroup>
+
+## Building assets
+
+OpenEMR uses Gulp 4 to compile SASS, bundle JavaScript, and copy assets. Run builds from the repository root.
+
+<Tabs>
+  <Tab title="Production build">
+    ```bash
+    npm run build
+    ```
+
+    Compiles and minifies all assets. Use this before committing frontend changes.
+  </Tab>
+  <Tab title="Development build with watch">
+    ```bash
+    npm run dev
+    ```
+
+    Builds assets and watches for changes. The browser does not auto-reload — refresh manually after a build completes.
+  </Tab>
+  <Tab title="Build only (no watch)">
+    ```bash
+    npm run gulp-build
+    ```
+
+    Runs the Gulp build pipeline once without starting the file watcher.
+  </Tab>
+</Tabs>
+
+<Note>
+If you change files in `interface/themes/`, clear your browser cache and run `npm run build` (or `npm run dev`) to see the updated styles.
+</Note>
+
+## Rebuilding themes inside Docker
+
+When working on theme files, you can trigger a theme rebuild inside the container without restarting:
+
+```bash
+docker compose exec openemr /root/devtools build-themes
+```
+
+## Code quality tools
+
+These commands run on the host and require PHP and Node to be installed locally. They are what CI runs, so they have higher memory limits than the Docker devtools equivalents.
+
+<CodeGroup>
+
+```bash PHP checks
+# Run all checks at once
+composer code-quality
+
+# Individual checks
+composer phpstan              # Static analysis at level 10
+composer phpcs                # Code style check (PHPCS)
+composer phpcbf               # Code style auto-fix
+composer rector-check         # Code modernization dry-run
+composer rector-fix           # Apply modernization changes
+composer require-checker      # Detect undeclared dependencies
+composer codespell            # Spell-check the codebase
+composer php-syntax-check     # Run php -l on all PHP files
+```
+
+```bash JavaScript/CSS checks
+npm run lint:js           # ESLint check
+npm run lint:js-fix       # ESLint auto-fix
+npm run stylelint         # CSS/SCSS linting
+```
+
+</CodeGroup>
+
+<Tip>
+PHPStan must always run against the full codebase. Its type inference depends on global context — running it on a subset of files produces incorrect results.
+</Tip>
+
+## Pre-commit hooks
+
+Pre-commit hooks run phpstan, rector, phpcs, codespell, JSON/YAML formatting checks, and commit message validation automatically before each commit.
+
+<Steps>
+  <Step title="Install pre-commit">
+    Install the `pre-commit` framework if you do not have it:
+
+    ```bash
+    pip install pre-commit
+    ```
+
+    Or use `prek`, which is a drop-in wrapper included in some environments.
+  </Step>
+
+  <Step title="Install the hooks">
+    From the repository root:
+
+    ```bash
+    prek install
+    ```
+
+    If `prek` is not available:
+
+    ```bash
+    pre-commit install
+    pre-commit install --hook-type commit-msg
+    ```
+
+    The second command installs the commit message hook that validates Conventional Commits format.
+  </Step>
+
+  <Step title="Run hooks against all files (optional)">
+    Run the full hook suite against every file in the repository before your first commit:
+
+    ```bash
+    prek run --all-files
+    ```
+
+    This catches any pre-existing issues in files you have edited.
+  </Step>
+</Steps>
+
+## Viewing logs
+
+To tail the PHP error log from the running container:
+
+```bash
+docker compose exec openemr /root/devtools php-log
+```
+
+## Optional tooling
+
+<CardGroup cols={2}>
+  <Card title="openemr-cmd" icon="terminal" href="https://github.com/openemr/openemr-devops/tree/master/utilities/openemr-cmd">
+    Shorthand commands that work from any directory. For example, `openemr-cmd ut` runs unit tests without `cd`-ing into `docker/development-easy` first.
+  </Card>
+  <Card title="openemr-env-installer" icon="wrench" href="https://github.com/openemr/openemr-devops/tree/master/utilities/openemr-env-installer">
+    Sets up git, Docker, Docker Compose, openemr-cmd, minikube, and kubectl in one script.
+  </Card>
+</CardGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Testing" icon="flask-vial" href="/developer/testing">
+    Run the full test suite or individual test suites from the Docker environment.
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/developer/contributing">
+    Learn how to format commits, open pull requests, and get your changes merged.
+  </Card>
+</CardGroup>

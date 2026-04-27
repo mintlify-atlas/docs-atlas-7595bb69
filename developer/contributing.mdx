@@ -1,0 +1,186 @@
+---
+title: "Contributing to OpenEMR: PRs, Commits, and Code Quality"
+description: "How to propose changes, pick the right repository, write Conventional Commits, handle breaking changes, and pass code quality checks before opening a PR."
+keywords: ["openemr contributing", "pull request", "conventional commits", "code review", "open source"]
+---
+
+OpenEMR is maintained by a global community of developers and clinicians. Contributions of all sizes are welcome — bug fixes, new features, documentation improvements, and test coverage. This page explains how the contribution process works, what format commit messages must follow, and how to run quality checks before you submit.
+
+## Proposing changes
+
+For most bug fixes and small improvements, open a pull request directly — no prior issue is required. Write a clear PR description that explains the motivation and approach so reviewers have enough context without needing to ask.
+
+For larger changes — new features, architectural decisions, or anything that would benefit from community input before you invest significant time — consider getting feedback first:
+
+<CardGroup cols={3}>
+  <Card title="Community forum" icon="comments" href="https://community.open-emr.org/">
+    Post your idea on the community forum to get early feedback from maintainers and other developers.
+  </Card>
+  <Card title="GitHub issue" icon="circle-dot" href="https://github.com/openemr/openemr/issues">
+    Open a well-scoped issue describing the problem and your proposed approach.
+  </Card>
+  <Card title="Conference call" icon="phone" href="https://www.open-emr.org/wiki/index.php/OpenEMR_Twice_Weekly_Conference_Call_Details">
+    Join the twice-weekly call (Tuesdays at 11 AM PT are better attended) to discuss with maintainers directly.
+  </Card>
+</CardGroup>
+
+## Which repository?
+
+OpenEMR is split across two repositories. Target the right one:
+
+| Repository | Contents |
+|------------|----------|
+| [openemr/openemr](https://github.com/openemr/openemr) | The application itself: PHP code, frontend, APIs, clinical features, tests |
+| [openemr/openemr-devops](https://github.com/openemr/openemr-devops) | Infrastructure and deployment: Docker, Kubernetes, CloudFormation, Terraform, operational tooling |
+
+If you are unsure which repository your change belongs to, ask on the forum or open an issue before starting work.
+
+## Commit message format
+
+OpenEMR uses [Conventional Commits](https://www.conventionalcommits.org/) for all commits merged to `master` and `rel-*` branches. Your PR title must follow this format, and CI validates it automatically.
+
+```
+<type>(<scope>): <description>
+```
+
+### Types
+
+| Type | When to use |
+|------|-------------|
+| `feat` | New feature |
+| `fix` | Bug fix |
+| `docs` | Documentation only |
+| `style` | Code style or formatting (no logic change) |
+| `refactor` | Code refactoring with no feature or fix |
+| `perf` | Performance improvement |
+| `test` | Adding or updating tests |
+| `build` | Build system or dependency changes |
+| `ci` | CI configuration |
+| `chore` | Maintenance tasks |
+| `revert` | Revert a previous commit |
+
+### Scopes
+
+Scopes are optional but encouraged. Use them to indicate the area of the codebase affected:
+
+```
+feat(api): add PATCH support for patient resource
+fix(calendar): correct date parsing for recurring events
+docs(readme): update installation instructions
+chore(deps): bump monolog/monolog from 3.9.0 to 3.10.0
+```
+
+Common scopes include `api`, `fhir`, `calendar`, `patient`, `billing`, `portal`, `deps`, and `ci`.
+
+### Breaking changes
+
+For changes that break backward compatibility, add `!` after the type and scope, and include a `BREAKING CHANGE:` footer in the commit body:
+
+```
+feat(api)!: change patient endpoint response format
+
+BREAKING CHANGE: The patient endpoint now returns a different JSON structure.
+Fields removed: foo, bar. New fields: baz.
+```
+
+<Warning>
+Breaking changes in the REST or FHIR API require maintainer approval before merging. Open an issue or post on the forum to discuss the change before submitting a PR.
+</Warning>
+
+## Validating commit messages locally
+
+Install pre-commit hooks to validate commit message format before pushing:
+
+<Steps>
+  <Step title="Install pre-commit">
+    ```bash
+    pip install pre-commit
+    ```
+  </Step>
+
+  <Step title="Install the commit-msg hook">
+    ```bash
+    pre-commit install --hook-type commit-msg
+    ```
+  </Step>
+
+  <Step title="Install all code quality hooks (recommended)">
+    ```bash
+    pre-commit install
+    ```
+
+    The full suite in `.pre-commit-config.yaml` includes trailing whitespace, line endings, JSON/YAML formatting, PHP syntax checking, phpcs, phpcbf, phpstan, rector, and composer validation.
+  </Step>
+</Steps>
+
+You can also validate manually at any time:
+
+```bash
+composer conventional-commits:check
+```
+
+## Code quality checks before submitting
+
+Run these checks on the host before opening a PR. CI runs the same commands, so catching failures locally saves a round trip.
+
+<CodeGroup>
+
+```bash PHP
+# Run all checks in one command
+composer code-quality
+
+# Or run individually
+composer phpstan          # Static analysis at level 10
+composer phpcs            # Code style check
+composer phpcbf           # Code style auto-fix
+composer rector-check     # Code modernization (dry-run)
+```
+
+```bash JavaScript/CSS
+npm run lint:js           # ESLint
+npm run lint:js-fix       # ESLint auto-fix
+npm run stylelint         # CSS/SCSS linting
+```
+
+</CodeGroup>
+
+<Tip>
+Run `prek run --all-files` before your first commit to catch any issues in files you have edited. The pre-commit suite runs all PHP and style checks in one pass.
+</Tip>
+
+## AI-assisted contributions
+
+If you used AI tooling to write or modify code, indicate this with a commit trailer:
+
+```bash
+# Code primarily generated by an AI tool
+git commit --trailer "Generated-By: Claude" -m "fix(billing): correct tax calculation"
+
+# AI helped with tweaks, refactors, or suggestions
+git commit --trailer "Assisted-By: Copilot" -m "refactor(patient): simplify name formatting"
+```
+
+Use `Generated-By` when the AI produced the code directly, and `Assisted-By` when it helped with incremental changes to human-written code. When an AI agent creates commits automatically (such as Claude Code), the trailer is typically added for you.
+
+## Development policies
+
+All contributions must be consistent with the [OpenEMR development policies](https://open-emr.org/wiki/index.php/Development_Policies). Key requirements:
+
+- New code in `/src/` with PSR-4 autoloading under the `OpenEMR\` namespace
+- `declare(strict_types=1)` at the top of every new PHP file
+- Full native type declarations on all properties, parameters, and return types
+- No new `$GLOBALS` usage — use `OEGlobalsBag` instead
+- PHPStan must pass at level 10 with no new baseline entries
+
+See the [architecture guide](/developer/architecture) for the full coding standards.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/developer/architecture">
+    Understand the project structure and coding standards before writing new code.
+  </Card>
+  <Card title="Local development" icon="laptop" href="/developer/local-development">
+    Set up the Docker development environment and build tools.
+  </Card>
+</CardGroup>

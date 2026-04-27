@@ -1,0 +1,142 @@
+---
+title: "Managing Users, Roles, and Access Control"
+description: "Create and manage OpenEMR user accounts, assign phpGACL-based roles, link users to facilities, configure password policies, and deactivate accounts."
+keywords: ["openemr users", "user roles", "access control", "phpgacl", "administrator", "user management"]
+---
+
+OpenEMR controls what each staff member can see and do through a combination of user accounts and phpGACL-based access groups. Every person who logs in to OpenEMR needs a user account, and every account belongs to one or more access groups that determine which parts of the application are available to them. You manage all of this from **Administration → Users**.
+
+## Built-in access groups
+
+OpenEMR ships with a set of predefined access groups that cover the most common clinical and administrative roles. You can assign a user to multiple groups to combine permissions.
+
+<CardGroup cols={2}>
+  <Card title="Administrator" icon="shield-check">
+    Full access to all administration screens, global settings, user management, and ACL configuration. Assign this only to trusted staff.
+  </Card>
+  <Card title="Physician" icon="stethoscope">
+    Clinical access including patient charts, SOAP notes, prescriptions, lab orders, and billing. Typically assigned to licensed providers.
+  </Card>
+  <Card title="Nurse / Medical assistant" icon="heart-pulse">
+    Access to patient vitals, encounter forms, medication lists, and scheduling. Cannot prescribe or authorize orders.
+  </Card>
+  <Card title="Front desk" icon="calendar">
+    Appointment scheduling, patient demographics, insurance verification, and check-in/check-out. No access to clinical notes.
+  </Card>
+  <Card title="Billing" icon="credit-card">
+    Access to claims, payments, EOB posting, and financial reports. Does not include clinical record access.
+  </Card>
+  <Card title="Emergency login" icon="triangle-exclamation">
+    A break-glass group for emergency situations. Activating this group triggers an email alert to the administrator if configured.
+  </Card>
+</CardGroup>
+
+<Note>
+The exact set of available groups depends on your installation. Go to **Administration → ACL** to view, create, and modify access groups.
+</Note>
+
+## Creating a user
+
+<Steps>
+  <Step title="Open the user list">
+    Go to **Administration → Users**. The page lists all existing users with their username, full name, assigned facility, and active status.
+  </Step>
+  <Step title="Click Add User">
+    Click **Add User** at the top of the list to open the user creation form.
+  </Step>
+  <Step title="Fill in account details">
+    Complete the required fields:
+
+    - **Username** — used for login; must be unique across all users
+    - **Password** — must meet the complexity requirements configured in global settings
+    - **First name** and **Last name**
+    - **Title** (e.g., MD, NP, RN) — appears in clinical documents
+    - **Email** — used for password reset notifications
+    - **Default facility** — the primary location this user works at
+
+    Optional but recommended: enter the user's **NPI** if they are a provider, and set their **specialty** and **provider type** so they appear correctly in clinical workflows.
+  </Step>
+  <Step title="Assign access groups">
+    In the **Access Group** section, check one or more groups that match the user's role. A user with no group assigned cannot log in.
+
+    <Warning>
+    Only users with the **Administrator** (super) privilege can assign other users to the Administrator group. A non-admin user cannot elevate another user's permissions above their own.
+    </Warning>
+  </Step>
+  <Step title="Assign facilities">
+    Use the **Facilities** section to select which clinic locations this user is allowed to work at. A user must be assigned to at least one facility to be able to select it during encounters and scheduling.
+  </Step>
+  <Step title="Save the user">
+    Click **Save** at the bottom of the form. The new user appears in the user list and can log in immediately.
+  </Step>
+</Steps>
+
+## Editing an existing user
+
+Click the pencil icon next to any user in the **Administration → Users** list to open that user's record. You can update any field, change their access groups, reassign facilities, or reset their password from this screen.
+
+<Tip>
+When a provider changes their role (for example, a nurse practitioner becomes a supervising physician), update both their access group and their provider type on the user record. Both settings affect what they can do in clinical workflows.
+</Tip>
+
+## Multi-factor authentication
+
+OpenEMR supports TOTP-based multi-factor authentication (MFA) and FIDO U2F hardware keys. Administrators can require MFA for all users or let each user opt in from their own preferences.
+
+<AccordionGroup>
+  <Accordion title="Enabling TOTP for a user">
+    The user navigates to **My Settings → MFA Registrations** and scans the QR code with an authenticator app such as Google Authenticator or Authy. After verifying a one-time code, TOTP is active for that account.
+  </Accordion>
+  <Accordion title="Enabling U2F hardware keys">
+    Go to **Administration → Users**, open the user record, and click **MFA Settings**. The user plugs in their FIDO U2F key and clicks **Register**. On the next login, OpenEMR prompts for the hardware key in addition to the password.
+  </Accordion>
+  <Accordion title="Requiring MFA organization-wide">
+    In **Administration → Config → Security**, enable the **Require MFA for all users** option. Users who have not yet enrolled are prompted to set up MFA the next time they log in.
+  </Accordion>
+</AccordionGroup>
+
+## Password and security settings
+
+Password complexity, expiration intervals, and lockout thresholds are configured at **Administration → Config → Security** rather than on individual user records. Changes there apply to all users. See [Global settings](/admin/global-settings) for details.
+
+## phpGACL access control
+
+OpenEMR's access control system is built on phpGACL (PHP Generic Access Control List). The ACL editor is at **Administration → ACL** and has two main views:
+
+- **Membership** — shows which users belong to which groups; use this to add or remove a user from a group without opening their full user record.
+- **ACL** — shows fine-grained permissions for each group across every section of the application. Each group/section combination can be set to **None**, **View**, or **Write**.
+
+<Warning>
+Changes to ACL settings take effect immediately. If you inadvertently remove access for a group, affected users will see an access-denied page on their next navigation. Keep a separate administrator account you can use to revert unintended changes.
+</Warning>
+
+## Deactivating a user
+
+To prevent a user from logging in without deleting their record and associated clinical data:
+
+<Steps>
+  <Step title="Open the user record">
+    Go to **Administration → Users** and click the pencil icon next to the user you want to deactivate.
+  </Step>
+  <Step title="Set the account to inactive">
+    Uncheck the **Active** checkbox near the top of the form.
+  </Step>
+  <Step title="Save">
+    Click **Save**. The user immediately loses the ability to log in. Their existing records, notes, and audit logs are preserved.
+  </Step>
+</Steps>
+
+<Note>
+Deactivated users still appear in clinical dropdowns (such as ordering provider) so that historical records remain accurate. They do not appear in scheduling or user-selection fields that apply only to active staff.
+</Note>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Facility setup" icon="hospital" href="/admin/facility-setup">
+    Create and manage clinic locations that users are assigned to.
+  </Card>
+  <Card title="Global settings" icon="gear" href="/admin/global-settings">
+    Configure password policies, session timeouts, and other security settings.
+  </Card>
+</CardGroup>

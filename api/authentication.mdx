@@ -1,0 +1,484 @@
+---
+title: "Authentication — OAuth 2.0 and OpenID Connect guide"
+description: "Register an OAuth2 client, get tokens via Authorization Code Grant, use refresh tokens for long-lived access, and validate token status via introspection."
+---
+
+OpenEMR uses OAuth 2.0 with OpenID Connect (OIDC) for API authentication. Every API request must include a Bearer token in the `Authorization` header. This guide covers the full lifecycle: registering a client application, obtaining tokens, refreshing sessions, and validating token status.
+
+<Note>
+SSL/TLS is required for all OAuth2 operations. Configure your base URL at **Administration → Config → Connectors → Site Address** before registering any clients.
+</Note>
+
+## OAuth2 base URL
+
+All authentication endpoints share this base URL pattern:
+
+```
+https://{your-openemr-host}/oauth2/{site}/
+```
+
+For the default site on a local development instance:
+
+```
+https://localhost:9300/oauth2/default/
+```
+
+## Step 1 — Register your application
+
+Before you can request tokens, you must register your application to obtain a `client_id` and `client_secret`.
+
+<CodeGroup>
+
+```bash Standard app
+curl -X POST -k -H 'Content-Type: application/json' \
+  https://localhost:9300/oauth2/default/registration \
+  --data '{
+    "application_type": "private",
+    "redirect_uris": ["https://client.example.org/callback"],
+    "post_logout_redirect_uris": ["https://client.example.org/logout/callback"],
+    "client_name": "My Healthcare App",
+    "token_endpoint_auth_method": "client_secret_post",
+    "contacts": ["admin@example.org"],
+    "scope": "openid offline_access api:fhir user/Patient.rs user/Observation.rs"
+  }'
+```
+
+```bash FHIR app (minimal)
+curl -X POST -k -H 'Content-Type: application/json' \
+  https://localhost:9300/oauth2/default/registration \
+  --data '{
+    "application_type": "private",
+    "redirect_uris": ["https://myapp.example.com/callback"],
+    "client_name": "My App",
+    "token_endpoint_auth_method": "client_secret_post",
+    "scope": "openid api:fhir patient/Patient.rs patient/Observation.rs"
+  }'
+```
+
+```bash Public app (PKCE)
+curl -X POST -k -H 'Content-Type: application/json' \
+  https://localhost:9300/oauth2/default/registration \
+  --data '{
+    "application_type": "public",
+    "redirect_uris": ["com.example.myapp://callback"],
+    "client_name": "My Mobile App",
+    "token_endpoint_auth_method": "none",
+    "scope": "openid offline_access api:fhir patient/Patient.rs"
+  }'
+```
+
+</CodeGroup>
+
+### Registration parameters
+
+<ParamField body="application_type" type="string" required>
+  `private` for confidential clients (server-side apps) or `public` for native/SPA apps that cannot protect a secret.
+</ParamField>
+
+<ParamField body="redirect_uris" type="string[]" required>
+  Array of allowed redirect URLs. After user consent, OpenEMR redirects to one of these URIs with the authorization code. Must be exact matches — wildcards are not permitted.
+</ParamField>
+
+<ParamField body="client_name" type="string" required>
+  Human-readable name shown to users on the consent screen.
+</ParamField>
+
+<ParamField body="token_endpoint_auth_method" type="string" required>
+  How the client authenticates to the token endpoint. Options: `client_secret_post`, `client_secret_basic`, `private_key_jwt`, or `none` (public apps only).
+</ParamField>
+
+<ParamField body="scope" type="string" required>
+  Space-separated list of scopes your application needs. See [Authorization scopes](/api/authorization-scopes) for the full list.
+</ParamField>
+
+<ParamField body="post_logout_redirect_uris" type="string[]">
+  Redirect URLs after the user logs out via the logout endpoint.
+</ParamField>
+
+<ParamField body="contacts" type="string[]">
+  Administrator email addresses for the application.
+</ParamField>
+
+<ParamField body="jwks_uri" type="string">
+  URL to your public JWKS for asymmetric client authentication (`private_key_jwt`).
+</ParamField>
+
+<ParamField body="jwks" type="object">
+  Inline JWKS object for asymmetric client authentication when a public URI is not available.
+</ParamField>
+
+### Registration response
+
+```json
+{
+  "client_id": "LnjqojEEjFYe5j2Jp9m9UnmuxOnMg4VodEJj3yE8_OA",
+  "client_secret": "j21ecvLmFi9HPc_Hv0t7Ptmf1pVcZQLtHjIdU7U9tkS9WAjFJwVM...",
+  "registration_access_token": "uiDSXx2GNSvYy5n8eW50aGrJz0HjaGpUdrGf07Agv_Q",
+  "registration_client_uri": "https://localhost:9300/oauth2/default/client/6eUVG0-qK2dY...",
+  "client_id_issued_at": 1604767861,
+  "client_secret_expires_at": 0,
+  "client_name": "My Healthcare App",
+  "redirect_uris": ["https://client.example.org/callback"],
+  "scope": "openid offline_access api:fhir user/Patient.rs..."
+}
+```
+
+<Warning>
+Save your `client_id` and `client_secret` immediately. The secret cannot be retrieved again after registration.
+</Warning>
+
+## Step 2 — Authorization Code Grant
+
+The Authorization Code Grant is the recommended flow for web and mobile applications. The user logs in and approves access in their browser; your server exchanges the resulting code for tokens.
+
+### 2a. Redirect the user to the authorization endpoint
+
+Construct an authorization URL and redirect the user's browser to it:
+
+```
+GET /oauth2/default/authorize?
+  response_type=code&
+  client_id=LnjqojEEjFYe5j2Jp9m9UnmuxOnMg4VodEJj3yE8_OA&
+  redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback&
+  scope=openid%20offline_access%20patient%2FPatient.rs%20patient%2FObservation.rs&
+  state=af0ifjsldkj&
+  aud=https://localhost:9300/apis/default/fhir
+```
+
+**Authorization request parameters:**
+
+<ParamField query="response_type" type="string" required>
+  Must be `code`.
+</ParamField>
+
+<ParamField query="client_id" type="string" required>
+  Your registered client ID.
+</ParamField>
+
+<ParamField query="redirect_uri" type="string" required>
+  Must exactly match one of your registered `redirect_uris`.
+</ParamField>
+
+<ParamField query="scope" type="string" required>
+  Space-separated, URL-encoded list of scopes.
+</ParamField>
+
+<ParamField query="state" type="string" required>
+  Cryptographically random string. Returned unchanged in the redirect. Verify this matches to prevent CSRF attacks.
+</ParamField>
+
+<ParamField query="aud" type="string">
+  Required when accessing the FHIR API. Set to the FHIR base URL: `https://{host}/apis/{site}/fhir`.
+</ParamField>
+
+<ParamField query="code_challenge" type="string">
+  PKCE code challenge (required for public apps, recommended for all).
+</ParamField>
+
+<ParamField query="code_challenge_method" type="string">
+  Must be `S256` (SHA-256) when using PKCE.
+</ParamField>
+
+OpenEMR presents a login screen and a consent screen. After the user approves, they are redirected back to your `redirect_uri`:
+
+```
+https://client.example.org/callback?code=def50200a8f...&state=af0ifjsldkj
+```
+
+Verify that the `state` value matches before proceeding.
+
+### 2b. Exchange the code for tokens
+
+<CodeGroup>
+
+```bash Confidential app (client_secret_post)
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  https://localhost:9300/oauth2/default/token \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode 'client_id=YOUR_CLIENT_ID' \
+  --data-urlencode 'client_secret=YOUR_CLIENT_SECRET' \
+  --data-urlencode 'redirect_uri=https://client.example.org/callback' \
+  --data-urlencode 'code=def50200a8f...'
+```
+
+```bash Confidential app (Basic auth)
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -H 'Authorization: Basic BASE64(client_id:client_secret)' \
+  https://localhost:9300/oauth2/default/token \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode 'redirect_uri=https://client.example.org/callback' \
+  --data-urlencode 'code=def50200a8f...'
+```
+
+```bash Public app (PKCE)
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  https://localhost:9300/oauth2/default/token \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode 'client_id=YOUR_CLIENT_ID' \
+  --data-urlencode 'redirect_uri=https://client.example.org/callback' \
+  --data-urlencode 'code=def50200a8f...' \
+  --data-urlencode 'code_verifier=ORIGINAL_CODE_VERIFIER'
+```
+
+</CodeGroup>
+
+### Token response
+
+```json
+{
+  "id_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...",
+  "refresh_token": "def5020017b484b0add020bf3491a8a537fa04eda12...",
+  "scope": "openid offline_access patient/Patient.rs patient/Observation.rs"
+}
+```
+
+**Token response fields:**
+
+<ResponseField name="access_token" type="string" required>
+  Bearer token to include in API requests. Valid for 1 hour.
+</ResponseField>
+
+<ResponseField name="token_type" type="string" required>
+  Always `Bearer`.
+</ResponseField>
+
+<ResponseField name="expires_in" type="number" required>
+  Seconds until the access token expires (typically 3600).
+</ResponseField>
+
+<ResponseField name="refresh_token" type="string">
+  Token to obtain new access tokens without re-authentication. Only present when `offline_access` scope was requested.
+</ResponseField>
+
+<ResponseField name="id_token" type="string">
+  OpenID Connect identity token with user claims.
+</ResponseField>
+
+<ResponseField name="scope" type="string">
+  Space-separated list of scopes actually granted (may be a subset of what was requested).
+</ResponseField>
+
+## Step 3 — Make API requests
+
+Include the access token as a Bearer token in the `Authorization` header:
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Accept: application/fhir+json'
+```
+
+## Refreshing tokens
+
+When an access token expires, use the refresh token to obtain a new one without requiring the user to log in again.
+
+<Note>
+Refresh tokens require the `offline_access` scope in the original authorization request. They are valid for 3 months by default.
+</Note>
+
+<CodeGroup>
+
+```bash Public client
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  https://localhost:9300/oauth2/default/token \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'client_id=YOUR_CLIENT_ID' \
+  --data-urlencode 'refresh_token=def5020017b484b0add020bf3491a8a537fa04eda12...'
+```
+
+```bash Confidential client
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -H 'Authorization: Basic BASE64(client_id:client_secret)' \
+  https://localhost:9300/oauth2/default/token \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'refresh_token=def5020017b484b0add020bf3491a8a537fa04eda12...'
+```
+
+</CodeGroup>
+
+The response is the same structure as the token exchange response and includes a new refresh token. Discard the old refresh token and store the new one.
+
+## Token introspection
+
+Use the introspection endpoint to verify whether a token is still active and retrieve its metadata.
+
+```bash
+curl -X POST -k \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -H 'Authorization: Basic BASE64(client_id:client_secret)' \
+  https://localhost:9300/oauth2/default/introspect \
+  --data-urlencode 'token=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...'
+```
+
+**Active token response:**
+
+```json
+{
+  "active": true,
+  "scope": "openid patient/Patient.rs patient/Observation.rs",
+  "client_id": "LnjqojEEjFYe5j2Jp9m9UnmuxOnMg4VodEJj3yE8_OA",
+  "username": "admin",
+  "token_type": "Bearer",
+  "exp": 1640000000,
+  "iat": 1639996400,
+  "sub": "user-uuid-12345",
+  "aud": "https://localhost:9300/apis/default/fhir",
+  "iss": "https://localhost:9300/oauth2/default"
+}
+```
+
+**Inactive token response:**
+
+```json
+{ "active": false }
+```
+
+A token may be inactive because it expired, was revoked, or is invalid. When `active` is `false`, attempt a token refresh before making additional API calls.
+
+<Tip>
+Cache introspection results for 30–60 seconds to avoid performance issues. Do not call the introspection endpoint before every API request.
+</Tip>
+
+## Asymmetric client authentication (JWKS)
+
+Confidential clients can authenticate using an RSA key pair instead of a shared secret. This is more secure and is required for system-level scopes used in bulk exports.
+
+<Steps>
+  <Step title="Generate an RSA key pair">
+    ```bash
+    # Generate 4096-bit private key
+    openssl genrsa -out private_key.pem 4096
+
+    # Extract the public key
+    openssl rsa -in private_key.pem -pubout -out public_key.pem
+    ```
+  </Step>
+  <Step title="Create a JWKS document">
+    Convert the public key to JWK format and create a JWKS. The algorithm must be RS384.
+
+    ```json
+    {
+      "keys": [
+        {
+          "kty": "RSA",
+          "kid": "my-key-2024",
+          "use": "sig",
+          "alg": "RS384",
+          "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx...",
+          "e": "AQAB"
+        }
+      ]
+    }
+    ```
+  </Step>
+  <Step title="Register with JWKS">
+    Include either `jwks_uri` (preferred) or inline `jwks` in your registration request, and set `token_endpoint_auth_method` to `private_key_jwt`.
+
+    ```bash
+    curl -X POST -k -H 'Content-Type: application/json' \
+      https://localhost:9300/oauth2/default/registration \
+      --data '{
+        "application_type": "private",
+        "redirect_uris": ["https://client.example.org/callback"],
+        "client_name": "Secure Backend App",
+        "token_endpoint_auth_method": "private_key_jwt",
+        "jwks_uri": "https://client.example.org/.well-known/jwks.json",
+        "scope": "openid api:fhir system/Group.$export"
+      }'
+    ```
+  </Step>
+  <Step title="Sign a JWT assertion for token requests">
+    Create a signed JWT with your private key and include it as `client_assertion` in the token request.
+
+    ```javascript
+    const jwt = require('jsonwebtoken');
+    const fs = require('fs');
+    const privateKey = fs.readFileSync('private_key.pem');
+
+    const assertion = jwt.sign(
+      {
+        iss: 'YOUR_CLIENT_ID',
+        sub: 'YOUR_CLIENT_ID',
+        aud: 'https://localhost:9300/oauth2/default/token',
+        exp: Math.floor(Date.now() / 1000) + 300,
+        jti: crypto.randomUUID(),
+        iat: Math.floor(Date.now() / 1000)
+      },
+      privateKey,
+      { algorithm: 'RS384', keyid: 'my-key-2024' }
+    );
+    ```
+
+    ```bash
+    curl -X POST \
+      -H 'Content-Type: application/x-www-form-urlencoded' \
+      https://localhost:9300/oauth2/default/token \
+      --data-urlencode 'grant_type=authorization_code' \
+      --data-urlencode 'code=AUTHORIZATION_CODE' \
+      --data-urlencode 'redirect_uri=https://client.example.org/callback' \
+      --data-urlencode 'client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer' \
+      --data-urlencode "client_assertion=$ASSERTION_JWT"
+    ```
+  </Step>
+</Steps>
+
+## Token lifetimes
+
+| Token | Lifetime | Refreshable |
+|-------|----------|-------------|
+| Access token (Authorization Code) | 1 hour | Yes, using refresh token |
+| Access token (Client Credentials) | 1 minute | No |
+| Refresh token | 3 months | New token issued on each use |
+| ID token | 1 hour | N/A |
+
+## Common authentication errors
+
+<AccordionGroup>
+  <Accordion title="invalid_client — client authentication failed">
+    The `client_id` or `client_secret` is incorrect, or you used the wrong authentication method. Verify your credentials and that `token_endpoint_auth_method` matches how you are sending credentials.
+  </Accordion>
+  <Accordion title="invalid_grant — authorization code expired or already used">
+    Authorization codes are single-use and expire quickly (typically 60 seconds). Request a new authorization code by restarting the authorization flow.
+  </Accordion>
+  <Accordion title="invalid_scope — requested scope not registered">
+    The scope in the token request is not a subset of the scopes registered for the client. Update your client registration or reduce the requested scopes.
+  </Accordion>
+  <Accordion title="redirect_uri_mismatch — redirect URI not registered">
+    The `redirect_uri` in the authorization or token request does not exactly match a registered URI. Registered URIs must be exact — no wildcards or partial matches.
+  </Accordion>
+  <Accordion title="access_denied — user denied consent">
+    The user clicked deny on the consent screen. You can redirect them through the authorization flow again if appropriate.
+  </Accordion>
+  <Accordion title="401 Unauthorized on API calls">
+    The access token is missing, expired, or invalid. Check that you are including the `Authorization: Bearer {token}` header and that the token has not expired. Use token introspection to confirm the token status.
+  </Accordion>
+</AccordionGroup>
+
+## OpenID Connect discovery
+
+OpenEMR publishes its OIDC configuration at the standard discovery endpoint:
+
+```bash
+curl https://localhost:9300/oauth2/default/.well-known/openid-configuration
+```
+
+This returns all OAuth2 and OIDC endpoint URLs, supported grant types, scopes, and signing algorithms — useful for dynamic client configuration.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Authorization scopes" icon="key" href="/api/authorization-scopes">
+    Learn the full scope syntax and which scopes are available for each API surface.
+  </Card>
+  <Card title="FHIR R4 API" icon="heart-pulse" href="/api/fhir/overview">
+    Start making FHIR requests once you have an access token.
+  </Card>
+</CardGroup>

@@ -1,0 +1,116 @@
+{
+  "projectType": "saas",
+  "projectName": "OpenEMR",
+  "projectDescription": "The most popular open source electronic health records (EHR) and medical practice management application, featuring scheduling, billing, FHIR R4, SMART on FHIR, and a patient portal.",
+  "theme": "maple",
+  "primaryColor": "#0554a3",
+  "lightColor": "#7aa4c4",
+  "darkColor": "#cbdae5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "docker-quickstart",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/patient-management",
+              "features/scheduling",
+              "features/billing",
+              "features/clinical-notes",
+              "features/patient-portal"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/users-and-roles",
+              "admin/facility-setup",
+              "admin/global-settings",
+              "admin/database-upgrades"
+            ]
+          },
+          {
+            "group": "Developer Guide",
+            "pages": [
+              "developer/architecture",
+              "developer/local-development",
+              "developer/testing",
+              "developer/contributing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/authorization-scopes"
+            ]
+          },
+          {
+            "group": "FHIR R4 API",
+            "pages": [
+              "api/fhir/overview",
+              "api/fhir/resources",
+              "api/fhir/bulk-export",
+              "api/fhir/smart-on-fhir"
+            ]
+          },
+          {
+            "group": "Standard REST API",
+            "pages": [
+              "api/standard/overview",
+              "api/standard/patients",
+              "api/standard/encounters",
+              "api/standard/appointments"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Electronic Health Records (EHR) with clinical notes, encounter tracking, and problem lists",
+    "Medical practice management including scheduling, billing, and reporting",
+    "FHIR R4 API with US Core 8.0 compliance and SMART on FHIR v2.2.0",
+    "OAuth 2.0 / OpenID Connect authentication for secure API access",
+    "Patient Portal for online access to health records and appointments",
+    "Bulk FHIR data export for population health analytics",
+    "Internationalization with multi-language support",
+    "Multi-site (multi-tenant) deployment support",
+    "E-prescribing and pharmacy integration",
+    "Clinical Decision Support and quality measure reporting (QRDA/CQM)"
+  ],
+  "publicApiSurface": [
+    "GET/POST/PUT/PATCH /apis/{site}/fhir/Patient",
+    "GET/POST /apis/{site}/fhir/Encounter",
+    "GET/POST /apis/{site}/fhir/Observation",
+    "GET/POST /apis/{site}/fhir/MedicationRequest",
+    "GET/POST /apis/{site}/fhir/Condition",
+    "GET/POST /apis/{site}/fhir/AllergyIntolerance",
+    "GET /apis/{site}/fhir/DocumentReference/$docref",
+    "GET /apis/{site}/fhir/Patient/$export",
+    "GET /apis/{site}/fhir/metadata",
+    "POST /oauth2/{site}/registration",
+    "POST /oauth2/{site}/token",
+    "GET/POST /apis/{site}/api/patient",
+    "GET/POST /apis/{site}/api/encounter",
+    "GET/POST /apis/{site}/api/appointment",
+    "GET/POST /apis/{site}/api/facility",
+    "GET/POST /apis/{site}/portal/patient"
+  ]
+}

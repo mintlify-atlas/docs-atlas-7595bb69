@@ -1,133 +1,78 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "OpenEMR: Open Source EHR & Practice Management"
+description: "OpenEMR is the most popular open source EHR and practice management solution. Get started with installation, APIs, and core clinical features."
 ---
 
-## Setting up
+OpenEMR is a free and open source electronic health records (EHR) and medical practice management application trusted by healthcare providers worldwide. It offers fully integrated clinical records, scheduling, billing, a patient portal, and a standards-compliant REST and FHIR R4 API — all running on Windows, Linux, macOS, and Docker.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="server" href="/installation">
+    Install OpenEMR on your server or workstation with step-by-step instructions for multiple platforms.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Docker Quickstart" icon="docker" href="/docker-quickstart">
+    Get OpenEMR running in minutes using Docker Compose for development or production.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="FHIR R4 API" icon="code" href="/api/fhir/overview">
+    Access patient data through the standards-compliant FHIR R4 API with US Core 8.0 compliance.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Authentication" icon="lock" href="/api/authentication">
+    Authenticate your application with OAuth 2.0 and OpenID Connect to access OpenEMR APIs.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Explore core features
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="Patient Management" icon="user-injured" href="/features/patient-management">
+    Demographics, medical history, problem lists, and document management.
+  </Card>
+  <Card title="Scheduling" icon="calendar" href="/features/scheduling">
+    Appointment booking, provider calendars, and patient reminders.
+  </Card>
+  <Card title="Billing" icon="file-invoice-dollar" href="/features/billing">
+    Electronic billing, insurance claims, and payment tracking.
+  </Card>
+  <Card title="Clinical Notes" icon="notes-medical" href="/features/clinical-notes">
+    SOAP notes, encounter documentation, e-prescribing, and order management.
+  </Card>
+  <Card title="Patient Portal" icon="laptop-medical" href="/features/patient-portal">
+    Online access for patients to view records, book appointments, and message providers.
+  </Card>
+  <Card title="Administration" icon="gear" href="/admin/global-settings">
+    Configure users, roles, facilities, and system-wide settings.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## For developers
 
-## Make your content agent ready
-
-Make your docs work for humans and AI agents alike.
-
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
+<CardGroup cols={2}>
+  <Card title="Standard REST API" icon="plug" href="/api/standard/overview">
+    OpenEMR-native REST endpoints for patients, encounters, appointments, and more.
   </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
+  <Card title="SMART on FHIR" icon="rocket" href="/api/fhir/smart-on-fhir">
+    Build SMART on FHIR v2.2.0 apps that launch directly from the OpenEMR EHR context.
   </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
+  <Card title="Architecture" icon="sitemap" href="/developer/architecture">
+    Understand the OpenEMR codebase structure, technology stack, and service patterns.
   </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
+  <Card title="Contributing" icon="code-branch" href="/developer/contributing">
+    Set up a local development environment and learn how to contribute code to OpenEMR.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Standards and compliance
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+OpenEMR meets key US and international healthcare interoperability standards:
+
+| Standard | Version | Status |
+|----------|---------|--------|
+| FHIR | R4 (4.0.1) | Full Support |
+| US Core | 8.0 | Compliant |
+| SMART on FHIR | v2.2.0 | Certified |
+| Bulk Data | v1.0 | Implemented |
+| OAuth 2.0 / OIDC | — | Full Support |
+| ONC Cures Update | — | Compliant |
+
+<Note>
+OpenEMR is licensed under the GNU GPL v3. It is free to download, use, and modify. Community and professional support options are available at [open-emr.org](https://www.open-emr.org).
+</Note>

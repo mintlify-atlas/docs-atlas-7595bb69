@@ -1,0 +1,364 @@
+---
+title: "SMART on FHIR integration — OpenEMR FHIR R4 API"
+description: "Integrate third-party apps with OpenEMR using SMART on FHIR v2.2.0. Covers EHR launch, standalone launch, app registration, scopes, and launch contexts."
+---
+
+SMART on FHIR (Substitutable Medical Applications, Reusable Technologies) is a specification for securely integrating third-party applications with electronic health record systems. It builds on OAuth 2.0 and OpenID Connect to give apps access to FHIR data with patient consent, and it provides a standard way to pass clinical context (which patient, which encounter) to an app at launch time.
+
+OpenEMR implements **SMART on FHIR v2.2.0** and supports both EHR launch (app launched from within OpenEMR) and standalone launch (app launched independently by a user).
+
+## SMART configuration endpoint
+
+Apps should use the SMART configuration endpoint to discover all OAuth2 and capability URLs rather than hardcoding them.
+
+```bash Fetch SMART configuration
+curl -X GET 'https://localhost:9300/apis/default/fhir/.well-known/smart-configuration' \
+  -H 'Accept: application/json'
+```
+
+No authentication is required for this endpoint.
+
+```json
+{
+  "issuer": "https://localhost:9300/oauth2/default",
+  "authorization_endpoint": "https://localhost:9300/oauth2/default/authorize",
+  "token_endpoint": "https://localhost:9300/oauth2/default/token",
+  "registration_endpoint": "https://localhost:9300/oauth2/default/registration",
+  "introspection_endpoint": "https://localhost:9300/oauth2/default/introspect",
+  "revocation_endpoint": "https://localhost:9300/oauth2/default/revoke",
+  "token_endpoint_auth_methods_supported": [
+    "client_secret_basic",
+    "client_secret_post",
+    "private_key_jwt"
+  ],
+  "grant_types_supported": ["authorization_code", "refresh_token", "client_credentials"],
+  "scopes_supported": ["openid", "fhirUser", "launch", "launch/patient", "launch/encounter", "offline_access", "patient/Patient.rs", "user/Patient.rs", "system/Patient.rs"],
+  "capabilities": [
+    "launch-ehr",
+    "launch-standalone",
+    "client-public",
+    "client-confidential-symmetric",
+    "client-confidential-asymmetric",
+    "context-ehr-patient",
+    "context-ehr-encounter",
+    "sso-openid-connect",
+    "permission-offline",
+    "permission-patient",
+    "permission-user",
+    "permission-v1",
+    "permission-v2"
+  ],
+  "code_challenge_methods_supported": ["S256"]
+}
+```
+
+## App registration
+
+All SMART apps must be registered before they can obtain tokens. OpenEMR offers two registration methods.
+
+<Tabs>
+  <Tab title="Web-based registration">
+    Navigate to the registration page in your browser:
+
+    ```
+    https://your-openemr.example.com/interface/smart/register-app.php
+    ```
+
+    Fill in the following fields:
+
+    | Field | Required | Description |
+    |-------|----------|-------------|
+    | App name | Yes | Display name shown to users |
+    | Launch URL | For EHR launch | Where OpenEMR redirects at launch |
+    | Redirect URI(s) | Yes | OAuth callback URL(s), one per line |
+    | App type | Yes | **Confidential** (server apps) or **Public** (browser/mobile) |
+    | JWKS URI | For asymmetric auth | URL of your public key set |
+    | Scopes | Yes | Permissions the app requires |
+
+    After submission you receive a `client_id` and, for confidential apps, a `client_secret`. Patient-facing apps (using only `patient/*` scopes) are auto-approved to satisfy the ONC 21st Century Cures Act 48-hour requirement. Provider and system apps require manual administrator approval.
+  </Tab>
+  <Tab title="API-based registration">
+    Use the dynamic registration endpoint to register programmatically:
+
+    ```bash Register a SMART app
+    curl -X POST 'https://localhost:9300/oauth2/default/registration' \
+      -H 'Content-Type: application/json' \
+      --data '{
+        "application_type": "private",
+        "client_name": "My SMART App",
+        "redirect_uris": ["https://app.example.com/callback"],
+        "launch_uris": ["https://app.example.com/launch"],
+        "token_endpoint_auth_method": "client_secret_post",
+        "scope": "openid fhirUser launch launch/patient patient/Patient.rs patient/Observation.rs",
+        "contacts": ["admin@example.com"]
+      }'
+    ```
+
+    The response includes `client_id` and `client_secret` (for confidential apps).
+  </Tab>
+</Tabs>
+
+<Warning>
+  Provider and system apps (requesting `user/*` or `system/*` scopes) require an administrator to approve them at **Administration → System → API Clients** before they can be used.
+</Warning>
+
+## Launch flows
+
+### Standalone launch
+
+In standalone launch the user starts the app directly — outside of OpenEMR. The app initiates authorization from scratch and, if needed, the user selects which patient to work with.
+
+**Typical use cases:** patient portals, personal health apps, mobile health applications, wellness trackers.
+
+**Required scopes:**
+
+<Tabs>
+  <Tab title="Patient standalone">
+    ```
+    openid
+    offline_access
+    patient/Patient.rs
+    patient/Observation.rs
+    ```
+    Do **not** include `launch` scope for standalone.
+  </Tab>
+  <Tab title="Provider standalone">
+    ```
+    openid
+    fhirUser
+    offline_access
+    user/Patient.rs
+    user/Observation.rs
+    ```
+  </Tab>
+</Tabs>
+
+<Steps>
+  <Step title="Redirect to authorization endpoint">
+    ```javascript
+    const authUrl = new URL('https://localhost:9300/oauth2/default/authorize');
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('client_id', 'YOUR_CLIENT_ID');
+    authUrl.searchParams.set('redirect_uri', 'https://app.example.com/callback');
+    authUrl.searchParams.set('scope', 'openid offline_access patient/Patient.rs patient/Observation.rs');
+    authUrl.searchParams.set('state', generateRandomState());
+    authUrl.searchParams.set('aud', 'https://localhost:9300/apis/default/fhir');
+    // Required for public apps (PKCE)
+    authUrl.searchParams.set('code_challenge', codeChallenge);
+    authUrl.searchParams.set('code_challenge_method', 'S256');
+    window.location.href = authUrl.toString();
+    ```
+  </Step>
+  <Step title="Handle the callback">
+    OpenEMR redirects back to your `redirect_uri` with an authorization code:
+    ```
+    https://app.example.com/callback?code=AUTHORIZATION_CODE&state=STATE
+    ```
+  </Step>
+  <Step title="Exchange the code for a token">
+    Exchange the authorization code at the token endpoint. See [Authentication](/api/authentication) for the full token exchange flow.
+  </Step>
+  <Step title="Use the access token">
+    ```javascript
+    const response = await fetch('https://localhost:9300/apis/default/fhir/Patient/123', {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Accept': 'application/fhir+json'
+      }
+    });
+    ```
+  </Step>
+</Steps>
+
+### EHR launch
+
+In EHR launch, a clinician clicks a button inside OpenEMR to open the app. OpenEMR sends the app a launch token and FHIR base URL, giving the app pre-established patient and encounter context.
+
+**Typical use cases:** clinical decision support, documentation aids, order entry enhancements, risk calculators.
+
+**Required scopes:**
+
+```
+openid
+fhirUser
+launch
+launch/patient
+user/Patient.rs
+user/Observation.rs
+```
+
+<Note>
+  EHR launch **requires** the `launch` scope. Without it, OpenEMR will not pass the launch token through the authorization flow.
+</Note>
+
+<Steps>
+  <Step title="OpenEMR redirects to your launch URL">
+    OpenEMR appends `iss` and `launch` query parameters:
+
+    ```
+    https://app.example.com/launch?
+      iss=https://localhost:9300/apis/default/fhir&
+      launch=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+    ```
+
+    - `iss` — the FHIR base URL (use this as `aud` in the authorization request)
+    - `launch` — an opaque, single-use launch token
+  </Step>
+  <Step title="App initiates authorization with the launch token">
+    ```javascript
+    const params = new URLSearchParams(window.location.search);
+    const iss = params.get('iss');
+    const launchToken = params.get('launch');
+
+    const authUrl = new URL('https://localhost:9300/oauth2/default/authorize');
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('client_id', 'YOUR_CLIENT_ID');
+    authUrl.searchParams.set('redirect_uri', 'https://app.example.com/callback');
+    authUrl.searchParams.set('scope', 'openid fhirUser launch launch/patient user/Patient.rs user/Observation.rs');
+    authUrl.searchParams.set('state', generateRandomState());
+    authUrl.searchParams.set('aud', iss);
+    authUrl.searchParams.set('launch', launchToken); // required
+    authUrl.searchParams.set('code_challenge', codeChallenge);
+    authUrl.searchParams.set('code_challenge_method', 'S256');
+    window.location.href = authUrl.toString();
+    ```
+  </Step>
+  <Step title="Exchange the code for a token with context">
+    The token response includes patient and encounter context:
+
+    ```json
+    {
+      "access_token": "eyJ0eXAiOiJKV1QiLCJhbGci...",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "scope": "openid fhirUser launch launch/patient user/Patient.rs",
+      "patient": "123",
+      "encounter": "456",
+      "fhirUser": "Practitioner/789"
+    }
+    ```
+  </Step>
+  <Step title="Use the context to load patient data">
+    ```javascript
+    const patientId = tokenResponse.patient;
+    const encounterId = tokenResponse.encounter;
+    const fhirUser = tokenResponse.fhirUser;
+
+    const patient = await fetch(
+      `https://localhost:9300/apis/default/fhir/Patient/${patientId}`,
+      { headers: { 'Authorization': `Bearer ${tokenResponse.access_token}` }}
+    );
+
+    if (encounterId) {
+      const encounter = await fetch(
+        `https://localhost:9300/apis/default/fhir/Encounter/${encounterId}`,
+        { headers: { 'Authorization': `Bearer ${tokenResponse.access_token}` }}
+      );
+    }
+    ```
+  </Step>
+  <Step title="Enable the app in OpenEMR">
+    Navigate to **Administration → System → API Clients**, find your app, and click **Enable**. Once enabled, your app appears in the **SMART Enabled Apps** widget on the patient summary screen.
+  </Step>
+</Steps>
+
+### Choosing a launch type
+
+| Factor | Standalone launch | EHR launch |
+|--------|-------------------|------------|
+| Initiated by | User or patient | OpenEMR / clinician |
+| Patient context | User provides | Pre-established |
+| Typical users | Patients, providers | Clinicians |
+| Workflow | Independent | Integrated into chart |
+| Setup complexity | Simpler | More complex |
+
+An app can support both launch types. It detects which mode it is in based on whether the `launch` query parameter is present when it loads.
+
+## Launch contexts
+
+SMART apps can receive the following context values in the token response.
+
+### Patient context (`launch/patient`)
+
+Include `launch/patient` in your scope to receive a `patient` field in the token response.
+
+```json
+{
+  "access_token": "...",
+  "patient": "123"
+}
+```
+
+Available in EHR launch from a patient chart and for patient standalone apps (where the authenticated user is the patient).
+
+### Encounter context (`launch/encounter`)
+
+Include `launch/encounter` in your scope to receive an `encounter` field when the clinician is in an active encounter.
+
+```json
+{
+  "access_token": "...",
+  "patient": "123",
+  "encounter": "456"
+}
+```
+
+<Note>
+  The `encounter` field is only present when there is an active encounter. Always check for its presence before using it.
+</Note>
+
+### User context (`fhirUser`)
+
+Include `fhirUser` in your scope to receive a FHIR resource reference for the authenticated user.
+
+```json
+{
+  "access_token": "...",
+  "fhirUser": "Practitioner/789"
+}
+```
+
+The value can be `Practitioner/{id}`, `Patient/{id}`, or `Person/{id}` depending on the type of authenticated user.
+
+### Context summary
+
+| Context | Scope | Token field | Example value |
+|---------|-------|-------------|---------------|
+| Patient | `launch/patient` | `patient` | `"123"` |
+| Encounter | `launch/encounter` | `encounter` | `"456"` |
+| Authenticated user | `fhirUser` | `fhirUser` | `"Practitioner/789"` |
+
+## SMART capabilities
+
+The `capabilities` array in the SMART configuration endpoint lists what OpenEMR supports:
+
+| Capability | Description |
+|------------|-------------|
+| `launch-ehr` | EHR launch flow |
+| `launch-standalone` | Standalone launch flow |
+| `client-public` | Public clients (PKCE required) |
+| `client-confidential-symmetric` | Client secret authentication |
+| `client-confidential-asymmetric` | JWKS asymmetric key authentication |
+| `context-ehr-patient` | Patient context in EHR launch |
+| `context-ehr-encounter` | Encounter context in EHR launch |
+| `sso-openid-connect` | OpenID Connect single sign-on |
+| `permission-offline` | Refresh tokens for offline access |
+| `permission-patient` | Patient-level scopes |
+| `permission-user` | User-level scopes |
+| `permission-v1` | SMART v1 scope syntax (backwards compatibility) |
+| `permission-v2` | SMART v2 granular scope syntax |
+| `authorize-post` | POST-based authorization requests |
+
+## Related resources
+
+<CardGroup cols={2}>
+  <Card title="FHIR overview" icon="book" href="/api/fhir/overview">
+    Base URL, authentication, and error handling.
+  </Card>
+  <Card title="Supported resources" icon="list" href="/api/fhir/resources">
+    All 30+ FHIR R4 resources and search parameters.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/api/authentication">
+    Full OAuth2 flows including Authorization Code and Client Credentials grants.
+  </Card>
+</CardGroup>

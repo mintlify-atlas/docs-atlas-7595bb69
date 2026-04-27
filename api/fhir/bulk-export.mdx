@@ -1,0 +1,275 @@
+---
+title: "Bulk FHIR export — OpenEMR FHIR R4 API"
+description: "Export large FHIR datasets as NDJSON using the Bulk Data IG. Covers system, patient, and group export endpoints with polling and download examples."
+---
+
+Bulk FHIR export lets you extract large volumes of patient data in a single asynchronous operation. Instead of paginating through individual resource searches, you initiate one request, poll a status endpoint, and then download NDJSON (Newline Delimited JSON) files — one FHIR resource per line. This is the standard approach for population health analytics, research data extraction, data warehouse integration, and ONC 21st Century Cures Act compliance.
+
+<Note>
+  Bulk export uses the [FHIR Bulk Data Export specification v2.0](https://hl7.org/fhir/uv/bulkdata/STU2/). Authentication uses the Client Credentials grant with JWKS (asymmetric key) authentication — not client secret.
+</Note>
+
+## Export endpoints
+
+| Type | Endpoint | Scope | Data exported |
+|------|----------|-------|---------------|
+| System export | `GET /fhir/$export` | `system/*.$export` | All resources for all patients |
+| Patient export | `GET /fhir/Patient/$export` | `system/Patient.$export` | All patient compartment resources |
+| Group export | `GET /fhir/Group/{id}/$export` | `system/Group.$export` | Patient compartment resources for a group |
+
+<Warning>
+  All export requests must include the `Prefer: respond-async` header. Requests without this header are rejected.
+</Warning>
+
+## Required scopes
+
+Every export operation requires three scopes:
+
+| Scope | Purpose |
+|-------|---------|
+| `system/*.$export` or `system/Patient.$export` or `system/Group.$export` | Initiate the export |
+| `system/*.$bulkdata-status` | Poll the status endpoint |
+| `system/Binary.read` | Download the NDJSON files |
+
+## How bulk export works
+
+<Steps>
+  <Step title="Initiate the export">
+    Send a `GET` request to the export endpoint with the `Prefer: respond-async` header. The server responds with `202 Accepted` and a `Content-Location` header pointing to the status URL.
+  </Step>
+  <Step title="Poll the status endpoint">
+    Send `GET` requests to the `Content-Location` URL. The server returns `202 Accepted` while the job is running and `200 OK` with a JSON manifest when complete.
+  </Step>
+  <Step title="Download the NDJSON files">
+    Iterate over the `output` array in the manifest. Each entry is a `Binary` resource URL. Download each file using a Bearer token.
+  </Step>
+</Steps>
+
+## System export
+
+Exports **all supported resources** for all patients.
+
+**Required scopes:** `system/*.$export`, `system/*.$bulkdata-status`, `system/Binary.read`
+
+```bash Initiate system export
+curl -X GET 'https://localhost:9300/apis/default/fhir/$export' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json' \
+  -H 'Prefer: respond-async'
+```
+
+**Response:**
+
+```http
+HTTP/1.1 202 Accepted
+Content-Location: https://localhost:9300/apis/default/fhir/$bulkdata-status?job=92a94c00-77d6-4dfc-ae3b
+```
+
+## Patient export
+
+Exports **all resources in the patient compartment** for every patient. This includes Patient, Observation, Condition, MedicationRequest, Procedure, Encounter, AllergyIntolerance, and more.
+
+**Required scopes:** `system/Patient.$export`, `system/*.$bulkdata-status`, `system/Binary.read`
+
+```bash Initiate patient export
+curl -X GET 'https://localhost:9300/apis/default/fhir/Patient/$export' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json' \
+  -H 'Prefer: respond-async'
+```
+
+## Group export
+
+Exports patient compartment resources for **a specific group** of patients. In OpenEMR, a Group is automatically created for each practitioner containing their assigned patients (patients whose `providerID` matches the practitioner).
+
+**Required scopes:** `system/Group.$export`, `system/*.$bulkdata-status`, `system/Binary.read`
+
+```bash Initiate group export
+curl -X GET 'https://localhost:9300/apis/default/fhir/Group/1/$export' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Accept: application/fhir+json' \
+  -H 'Prefer: respond-async'
+```
+
+<Tip>
+  To find a group ID, look up the `uuid` column in the `uuid_mapping` table where `resource_type` is `Group` and `target_uuid` matches the practitioner's UUID. Alternatively, search `GET /fhir/Group` to list all groups.
+</Tip>
+
+## Checking export status
+
+Use the URL returned in the `Content-Location` response header to poll the job.
+
+**Required scope:** `system/*.$bulkdata-status`
+
+<Tabs>
+  <Tab title="In progress (202)">
+    ```bash Poll status endpoint
+    curl -X GET 'https://localhost:9300/apis/default/fhir/$bulkdata-status?job=92a94c00-77d6-4dfc-ae3b' \
+      -H 'Authorization: Bearer YOUR_TOKEN'
+    ```
+
+    ```http
+    HTTP/1.1 202 Accepted
+    ```
+
+    The job is still running. Wait and poll again.
+  </Tab>
+  <Tab title="Complete (200)">
+    ```bash Poll status endpoint
+    curl -X GET 'https://localhost:9300/apis/default/fhir/$bulkdata-status?job=92a94c00-77d6-4dfc-ae3b' \
+      -H 'Authorization: Bearer YOUR_TOKEN'
+    ```
+
+    ```json
+    {
+      "transactionTime": "2024-01-15T14:30:00.000Z",
+      "request": "/apis/default/fhir/Group/1/$export",
+      "requiresAccessToken": true,
+      "output": [
+        {
+          "type": "Patient",
+          "url": "https://localhost:9300/apis/default/fhir/Binary/97552"
+        },
+        {
+          "type": "Observation",
+          "url": "https://localhost:9300/apis/default/fhir/Binary/97553"
+        },
+        {
+          "type": "Condition",
+          "url": "https://localhost:9300/apis/default/fhir/Binary/97554"
+        },
+        {
+          "type": "MedicationRequest",
+          "url": "https://localhost:9300/apis/default/fhir/Binary/97555"
+        }
+      ],
+      "error": []
+    }
+    ```
+  </Tab>
+</Tabs>
+
+**Manifest fields:**
+
+<ResponseField name="transactionTime" type="string">
+  ISO 8601 timestamp of when the export completed.
+</ResponseField>
+
+<ResponseField name="request" type="string">
+  The original export request path.
+</ResponseField>
+
+<ResponseField name="requiresAccessToken" type="boolean">
+  When `true`, include a Bearer token when downloading files.
+</ResponseField>
+
+<ResponseField name="output" type="array">
+  Array of output file objects. Each has a `type` (FHIR resource type) and a `url` (Binary resource endpoint).
+</ResponseField>
+
+<ResponseField name="error" type="array">
+  Array of error files, if any partial failures occurred during export.
+</ResponseField>
+
+## Downloading NDJSON files
+
+**Required scope:** `system/Binary.read`
+
+```bash Download a single NDJSON file
+curl -X GET 'https://localhost:9300/apis/default/fhir/Binary/97552' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -o patients.ndjson
+```
+
+Each line in the downloaded file is a complete FHIR resource:
+
+```
+{"resourceType":"Patient","id":"1","name":[{"family":"Smith","given":["John"]}],...}
+{"resourceType":"Patient","id":"2","name":[{"family":"Doe","given":["Jane"]}],...}
+{"resourceType":"Patient","id":"3","name":[{"family":"Lee","given":["Kim"]}],...}
+```
+
+## Complete export workflow
+
+The following script orchestrates the full export process end to end:
+
+```bash Full export workflow
+# Step 1: Obtain access token via client credentials + JWKS
+TOKEN=$(curl -X POST https://localhost:9300/oauth2/default/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=client_credentials' \
+  --data-urlencode 'client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer' \
+  --data-urlencode "client_assertion=$JWT" \
+  --data-urlencode 'scope=system/Patient.$export system/*.$bulkdata-status system/Binary.read' \
+  | jq -r '.access_token')
+
+# Step 2: Start the export
+CONTENT_LOCATION=$(curl -X GET \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/fhir+json" \
+  -H "Prefer: respond-async" \
+  -i https://localhost:9300/apis/default/fhir/Patient/\$export \
+  | grep -i 'Content-Location:' | cut -d' ' -f2 | tr -d '\r')
+
+# Step 3: Poll until complete
+while true; do
+  STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $TOKEN" \
+    "$CONTENT_LOCATION")
+
+  if [ "$STATUS" == "200" ]; then
+    echo "Export complete!"
+    break
+  else
+    echo "Export in progress... (status: $STATUS)"
+    sleep 30
+  fi
+done
+
+# Step 4: Parse the manifest
+MANIFEST=$(curl -s -H "Authorization: Bearer $TOKEN" "$CONTENT_LOCATION")
+echo "$MANIFEST" | jq -r '.output[] | "\(.type): \(.url)"'
+
+# Step 5: Download each file
+echo "$MANIFEST" | jq -r '.output[].url' | while read URL; do
+  FILENAME=$(echo "$URL" | sed 's/.*Binary\///' | sed 's/$/.ndjson/')
+  curl -H "Authorization: Bearer $TOKEN" "$URL" -o "$FILENAME"
+  echo "Downloaded: $FILENAME"
+done
+```
+
+## Export parameters
+
+You can narrow the export using query parameters:
+
+<Tabs>
+  <Tab title="Filter by resource type">
+    ```
+    GET /fhir/$export?_type=Patient,Observation,Condition
+    ```
+    Only exports the specified resource types.
+  </Tab>
+  <Tab title="Filter by date">
+    ```
+    GET /fhir/$export?_since=2024-01-01T00:00:00Z
+    ```
+    Only exports resources last updated on or after the given timestamp.
+  </Tab>
+  <Tab title="Combined filters">
+    ```
+    GET /fhir/Patient/$export?_type=Observation,Condition&_since=2024-01-01T00:00:00Z
+    ```
+    Combine `_type` and `_since` to get a targeted subset.
+  </Tab>
+</Tabs>
+
+## Related resources
+
+<CardGroup cols={2}>
+  <Card title="FHIR overview" icon="book" href="/api/fhir/overview">
+    Base URL, authentication, and error handling.
+  </Card>
+  <Card title="Supported resources" icon="list" href="/api/fhir/resources">
+    All 30+ FHIR R4 resources and search parameters.
+  </Card>
+</CardGroup>

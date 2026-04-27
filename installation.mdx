@@ -1,0 +1,181 @@
+---
+title: "Install OpenEMR on Linux with Apache and MySQL"
+description: "Step-by-step guide to install OpenEMR 8.1.1 on Linux with Apache, PHP 8.2+, and MySQL or MariaDB, including build commands and web-based setup."
+keywords: ["openemr installation", "install openemr", "linux", "apache", "php", "mysql", "setup"]
+---
+
+This page covers installing OpenEMR on a Linux server running Apache and MySQL or MariaDB. The process involves unpacking the release archive, building frontend and PHP assets, setting file permissions, and completing the web-based installer at `setup.php`. If you prefer a containerized environment, see the [Docker quickstart](/docker-quickstart).
+
+## System requirements
+
+Before you begin, make sure your server meets these requirements:
+
+| Component | Minimum version |
+|-----------|----------------|
+| PHP | 8.2+ |
+| MySQL | 8.0+ or MariaDB 10.6+ |
+| Web server | Apache 2.4+ (nginx also supported) |
+| Node.js | 24.x (for building frontend assets) |
+| Composer | 2.x |
+
+### Required PHP extensions
+
+OpenEMR requires the following PHP extensions:
+
+`bcmath`, `calendar`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `gd`, `iconv`, `imagick`, `intl`, `json`, `ldap`, `libxml`, `mbstring`, `mysqli`, `openssl`, `pdo`, `pdo_mysql`, `phar`, `redis`, `session`, `simplexml`, `soap`, `sockets`, `sodium`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `xsl`, `zip`, `zlib`
+
+### Recommended PHP settings
+
+Set these values in your `php.ini`:
+
+| Setting | Recommended value |
+|---------|------------------|
+| `short_open_tag` | `Off` |
+| `display_errors` | `Off` |
+| `log_errors` | `On` |
+| `max_execution_time` | `60` or higher |
+| `max_input_time` | `-1` |
+| `max_input_vars` | `3000` or higher |
+| `post_max_size` | `30M` or higher |
+| `upload_max_filesize` | `30M` or higher |
+| `memory_limit` | `512M` or higher |
+| `file_uploads` | `On` |
+
+## Installation steps
+
+<Steps>
+  <Step title="Download and unpack the release archive">
+    Download the latest OpenEMR release from [github.com/openemr/openemr/releases](https://github.com/openemr/openemr/releases). Use the `-p` flag with `tar` to preserve permissions:
+
+    ```bash
+    tar -pxvzf openemr-8.1.1.tar.gz
+    ```
+
+    Or for a zip archive:
+
+    ```bash
+    unzip openemr-8.1.1.zip
+    ```
+
+    This extracts to a directory named `openemr`.
+  </Step>
+
+  <Step title="Move OpenEMR to your web root">
+    Copy the extracted directory to your web server root. On most Linux systems:
+
+    ```bash
+    mv openemr /var/www/html/
+    ```
+
+    The exact path depends on your distribution. Common web roots:
+    - `/var/www/html/` — Debian, Ubuntu
+    - `/var/www/localhost/htdocs/` — Alpine, Gentoo
+    - `/srv/http/` — Arch Linux
+  </Step>
+
+  <Step title="Install PHP dependencies">
+    Run Composer from inside the OpenEMR directory to install PHP packages. Use `--no-dev` to exclude development dependencies:
+
+    ```bash
+    cd /var/www/html/openemr
+    composer install --no-dev
+    ```
+  </Step>
+
+  <Step title="Build frontend assets">
+    OpenEMR uses Node.js (version 24.x required) to compile JavaScript and CSS. Run the following commands in order:
+
+    ```bash
+    npm install
+    npm run build
+    ```
+
+    Then regenerate the Composer autoloader with optimizations:
+
+    ```bash
+    composer dump-autoload -o
+    ```
+  </Step>
+
+  <Step title="Set file permissions">
+    The web server user (commonly `www-data`, `apache`, or `nobody`) must have write access to specific files and directories. Check your system's web server user and update accordingly:
+
+    ```bash
+    # Grant write access to the database config file
+    chmod a+w /var/www/html/openemr/sites/default/sqlconf.php
+
+    # Give the web server user ownership of the documents directory
+    chown -R www-data:www-data /var/www/html/openemr/sites/default/documents
+    ```
+
+    <Warning>
+    The `sites/default/documents` directory stores patient records. Restrict external access to this directory in your Apache configuration — see step 7.
+    </Warning>
+  </Step>
+
+  <Step title="Configure Apache">
+    Add the following to your Apache configuration file (commonly `/etc/apache2/apache2.conf` or a new virtualhost file). Replace `openemrwebroot` with the full path to your OpenEMR installation:
+
+    ```apache
+    <Directory "/var/www/html/openemr">
+        AllowOverride FileInfo
+    </Directory>
+    <Directory "/var/www/html/openemr/sites">
+        AllowOverride None
+    </Directory>
+    <Directory "/var/www/html/openemr/sites/default/documents">
+        Order deny,allow
+        Deny from all
+    </Directory>
+    ```
+
+    Enable `mod_rewrite` if not already active:
+
+    ```bash
+    a2enmod rewrite
+    systemctl reload apache2
+    ```
+  </Step>
+
+  <Step title="Run the web-based installer">
+    Point your browser to `setup.php` in the OpenEMR directory:
+
+    ```
+    http://your-server/openemr/setup.php
+    ```
+
+    The installer walks you through several steps:
+
+    1. **Permissions check** — Verifies the web server can write to required files and directories. Fix any reported issues and click **Check Again**.
+    2. **Database setup** — Choose whether to have setup create the database automatically (requires MySQL root credentials) or connect to a database you created manually.
+    3. **MySQL connection details** — Enter your MySQL host (use `localhost` if MySQL runs on the same server), port (default `3306`), database name, and credentials.
+    4. **Initial admin user** — Set the username, password, first name, last name, and practice name for the first administrator account.
+    5. **Database creation** — Setup creates the schema and writes `sites/default/sqlconf.php`.
+    6. **Access controls** — Configures phpGACL access controls and grants the initial user admin access.
+    7. **PHP and Apache instructions** — Displays recommended configuration settings. Print or save these for reference.
+
+    <Note>
+    If setup fails at the database creation step, you may need to drop and recreate the database before retrying.
+    </Note>
+  </Step>
+
+  <Step title="Log in and complete setup">
+    After the installer finishes, navigate to OpenEMR:
+
+    ```
+    http://your-server/openemr/
+    ```
+
+    Log in with the admin username and password you set during installation. Go to **Administration** to add users, configure your practice, and customize the system.
+
+    See [Configuration](/configuration) for next steps including enabling the FHIR and REST APIs.
+  </Step>
+</Steps>
+
+## Alternative: Docker
+
+For development or if you prefer a fully containerized setup, Docker Compose is the fastest way to get OpenEMR running. See the [Docker quickstart](/docker-quickstart).
+
+<Tip>
+When installing from the Git repository rather than a release archive, run all four build commands (`composer install --no-dev`, `npm install`, `npm run build`, `composer dump-autoload -o`) after each pull to keep your build current.
+</Tip>

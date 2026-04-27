@@ -1,0 +1,240 @@
+---
+title: "Appointment Endpoints — OpenEMR Standard REST API"
+description: "List, create, and cancel patient appointments using the OpenEMR Standard REST API. Includes scheduling fields, provider assignment, and curl examples."
+---
+
+The appointment endpoints expose OpenEMR's `pc_event` table, which stores scheduled patient appointments. You can list all upcoming appointments, retrieve the appointment schedule for a specific patient, create new appointments, or cancel existing ones. All requests require a Bearer token with the `patients/appt` ACL permission.
+
+<Note>
+  Appointment endpoints use numeric patient IDs (`pid`) and numeric event IDs (`eid`) in path
+  parameters — not UUIDs. Use the numeric `pid` from the patient record for patient-scoped routes,
+  and the numeric `pc_eid` from the appointment record for individual appointment routes.
+</Note>
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/apis/default/api/appointment` | List all appointments |
+| `GET` | `/apis/default/api/appointment/{eid}` | Get a single appointment |
+| `GET` | `/apis/default/api/patient/{pid}/appointment` | List appointments for a patient |
+| `GET` | `/apis/default/api/patient/{pid}/appointment/{eid}` | Get a patient's specific appointment |
+| `POST` | `/apis/default/api/patient/{pid}/appointment` | Create an appointment for a patient |
+| `DELETE` | `/apis/default/api/patient/{pid}/appointment/{eid}` | Cancel an appointment |
+
+## List all appointments
+
+`GET /apis/default/api/appointment`
+
+Returns all appointments across the system. This endpoint is useful for building calendar views or scheduling dashboards.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/appointment' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## List patient appointments
+
+`GET /apis/default/api/patient/{pid}/appointment`
+
+Returns all scheduled appointments for a specific patient.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/patient/1/appointment' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Get a specific appointment
+
+`GET /apis/default/api/appointment/{eid}`
+
+Returns the full record for a single appointment by its numeric event ID.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/appointment/42' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Create an appointment
+
+`POST /apis/default/api/patient/{pid}/appointment`
+
+Creates a new appointment for the specified patient. `pc_catid`, `pc_eventDate`, `pc_startTime`, and `pc_duration` are required.
+
+### Request body
+
+<ParamField body="pc_catid" type="string" required>
+  Appointment category ID. Corresponds to a record in the `pc_cattype` table (e.g., `"5"` for Office Visit). Use `GET /apis/default/api/list/appointment_category` to retrieve available categories.
+</ParamField>
+
+<ParamField body="pc_eventDate" type="string" required>
+  Appointment date in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField body="pc_startTime" type="string" required>
+  Start time in `HH:MM:SS` format (24-hour clock). Example: `"09:00:00"`.
+</ParamField>
+
+<ParamField body="pc_duration" type="string" required>
+  Duration of the appointment in seconds. Example: `"1800"` for 30 minutes, `"3600"` for 60 minutes.
+</ParamField>
+
+<ParamField body="pc_title" type="string">
+  Short descriptive title for the appointment (e.g., `"Annual Physical"`). Defaults to the category name if omitted.
+</ParamField>
+
+<ParamField body="pc_aid" type="string">
+  Provider user ID (`pc_aid` column). Assigns the appointment to a specific provider.
+</ParamField>
+
+<ParamField body="pc_facility" type="string">
+  Facility ID where the appointment will take place. Corresponds to the `facility` table.
+</ParamField>
+
+<ParamField body="pc_billing_location" type="string">
+  Billing facility ID. Defaults to `pc_facility` if omitted.
+</ParamField>
+
+<ParamField body="pc_apptstatus" type="string">
+  Appointment status code. Common values: `"-"` (none), `"@"` (checked in), `"~"` (checked out), `"+"` (pending).
+</ParamField>
+
+<ParamField body="pc_hometext" type="string">
+  Notes or comments about the appointment visible on the calendar.
+</ParamField>
+
+<CodeGroup>
+```bash Create appointment
+curl -X POST 'https://localhost:9300/apis/default/api/patient/1/appointment' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "pc_catid": "5",
+    "pc_title": "Annual Physical",
+    "pc_eventDate": "2024-03-10",
+    "pc_startTime": "09:00:00",
+    "pc_duration": "1800",
+    "pc_aid": "1",
+    "pc_facility": "1"
+  }'
+```
+```bash Create 1-hour appointment
+curl -X POST 'https://localhost:9300/apis/default/api/patient/1/appointment' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "pc_catid": "9",
+    "pc_title": "New Patient Consultation",
+    "pc_eventDate": "2024-03-15",
+    "pc_startTime": "14:30:00",
+    "pc_duration": "3600",
+    "pc_aid": "2",
+    "pc_facility": "1",
+    "pc_hometext": "Referral from Dr. Jones — knee pain"
+  }'
+```
+</CodeGroup>
+
+## Cancel an appointment
+
+`DELETE /apis/default/api/patient/{pid}/appointment/{eid}`
+
+Cancels the appointment identified by `eid`. This permanently removes the appointment record.
+
+<Warning>
+  Deletion is permanent. OpenEMR does not retain a cancelled status by default —
+  the appointment record is removed from `pc_event`. If you need to track
+  cancellations, update `pc_apptstatus` instead of deleting.
+</Warning>
+
+```bash
+curl -X DELETE 'https://localhost:9300/apis/default/api/patient/1/appointment/42' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Response fields
+
+<ResponseField name="pc_eid" type="string">
+  Numeric event ID. Use this value as `{eid}` in GET and DELETE requests.
+</ResponseField>
+
+<ResponseField name="pc_catid" type="string">
+  Appointment category ID.
+</ResponseField>
+
+<ResponseField name="pc_catname" type="string">
+  Human-readable appointment category name.
+</ResponseField>
+
+<ResponseField name="pc_title" type="string">
+  Appointment title shown on the calendar.
+</ResponseField>
+
+<ResponseField name="pc_eventDate" type="string">
+  Appointment date in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="pc_startTime" type="string">
+  Appointment start time in `HH:MM:SS` format.
+</ResponseField>
+
+<ResponseField name="pc_duration" type="string">
+  Duration in seconds.
+</ResponseField>
+
+<ResponseField name="pc_aid" type="string">
+  ID of the assigned provider.
+</ResponseField>
+
+<ResponseField name="pc_facility" type="string">
+  Facility ID for the appointment location.
+</ResponseField>
+
+<ResponseField name="pc_apptstatus" type="string">
+  Appointment status code.
+</ResponseField>
+
+<ResponseField name="pc_hometext" type="string">
+  Appointment notes.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  Internal numeric patient ID.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": {
+    "pc_eid": "42",
+    "pc_catid": "5",
+    "pc_catname": "Office Visit",
+    "pc_title": "Annual Physical",
+    "pc_eventDate": "2024-03-10",
+    "pc_startTime": "09:00:00",
+    "pc_duration": "1800",
+    "pc_aid": "1",
+    "pc_facility": "1",
+    "pc_apptstatus": "-",
+    "pc_hometext": "",
+    "pid": "1"
+  }
+}
+```
+
+## Required scopes
+
+| Operation | Required scope |
+|---|---|
+| List / get appointments | `user/appointment.rs` |
+| Create an appointment | `user/appointment.c` |
+| Cancel an appointment | `user/appointment.d` |
+
+<Tip>
+  Use `GET /apis/default/api/list/appointment_category` to retrieve the list of
+  valid category IDs and names before creating appointments. Pass the
+  `pc_catid` from that list into your create request.
+</Tip>

@@ -1,0 +1,229 @@
+---
+title: "Encounter Endpoints — OpenEMR Standard REST API"
+description: "List, retrieve, create, and update patient encounters using the OpenEMR Standard REST API. Includes key fields, curl examples, and response structure."
+---
+
+Encounters represent patient visits or clinical interactions in OpenEMR, backed by the `form_encounter` table. The encounter endpoints let you list all encounters across patients, retrieve encounters for a specific patient, fetch a single encounter record, and create or update encounter entries. All requests require a Bearer token with the `encounters` ACL permission.
+
+<Note>
+  Encounter endpoints are scoped under the patient resource. You need the
+  patient UUID (`puuid`) to list, create, or fetch encounters for a specific
+  patient.
+</Note>
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/apis/default/api/patient/{puuid}/encounter` | List all encounters for a patient |
+| `GET` | `/apis/default/api/patient/{puuid}/encounter/{euuid}` | Get a specific encounter |
+| `POST` | `/apis/default/api/patient/{puuid}/encounter` | Create a new encounter |
+| `PUT` | `/apis/default/api/patient/{puuid}/encounter/{euuid}` | Update an existing encounter |
+
+## List patient encounters
+
+`GET /apis/default/api/patient/{puuid}/encounter`
+
+Returns all encounters for the specified patient, ordered by date descending.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Get a specific encounter
+
+`GET /apis/default/api/patient/{puuid}/encounter/{euuid}`
+
+Returns the full record for a single encounter.
+
+```bash
+curl -X GET 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter/a84fb9a3-1234-4567-89ab-cdef01234567' \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+## Create an encounter
+
+`POST /apis/default/api/patient/{puuid}/encounter`
+
+Creates a new encounter for the specified patient. `date`, `reason`, and `facility_id` are typically required depending on your OpenEMR configuration.
+
+### Request body
+
+<ParamField body="date" type="string" required>
+  Encounter date in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField body="reason" type="string">
+  Chief complaint or reason for the visit.
+</ParamField>
+
+<ParamField body="facility_id" type="string">
+  ID of the facility where the encounter took place. Corresponds to a record in the `facility` table.
+</ParamField>
+
+<ParamField body="provider_id" type="string">
+  UUID of the treating provider (`users` table). Maps to the `provider_id` column on `form_encounter`.
+</ParamField>
+
+<ParamField body="billing_facility" type="string">
+  ID of the billing facility. Defaults to `facility_id` if omitted.
+</ParamField>
+
+<ParamField body="onset_date" type="string">
+  Date of onset for the presenting condition in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField body="sensitivity" type="string">
+  Sensitivity level for the encounter record. Accepted values: `normal`, `high`.
+</ParamField>
+
+<ParamField body="pc_catid" type="string">
+  Appointment category ID linked to this encounter.
+</ParamField>
+
+<CodeGroup>
+```bash Create encounter
+curl -X POST 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "date": "2024-02-15",
+    "reason": "Annual physical examination",
+    "facility_id": "1",
+    "provider_id": "b1c2d3e4-5678-90ab-cdef-112233445566",
+    "sensitivity": "normal"
+  }'
+```
+```bash Create encounter with onset date
+curl -X POST 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "date": "2024-02-15",
+    "reason": "Knee pain follow-up",
+    "onset_date": "2024-01-20",
+    "facility_id": "1",
+    "provider_id": "b1c2d3e4-5678-90ab-cdef-112233445566"
+  }'
+```
+</CodeGroup>
+
+## Update an encounter
+
+`PUT /apis/default/api/patient/{puuid}/encounter/{euuid}`
+
+Updates one or more fields on an existing encounter. Only the fields provided in the request body are modified.
+
+<CodeGroup>
+```bash Update encounter reason
+curl -X PUT 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter/a84fb9a3-1234-4567-89ab-cdef01234567' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "reason": "Follow-up for hypertension management"
+  }'
+```
+```bash Update provider
+curl -X PUT 'https://localhost:9300/apis/default/api/patient/90cde167-7b9b-4ed1-bd55-533925cb2605/encounter/a84fb9a3-1234-4567-89ab-cdef01234567' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "provider_id": "c9d8e7f6-5432-10fe-dcba-998877665544"
+  }'
+```
+</CodeGroup>
+
+## Response fields
+
+<ResponseField name="uuid" type="string">
+  Unique encounter identifier (UUID v4). Use this in path parameters for sub-resources like vitals and SOAP notes.
+</ResponseField>
+
+<ResponseField name="id" type="string">
+  Internal numeric encounter ID (`eid`). Prefer `uuid` for API calls.
+</ResponseField>
+
+<ResponseField name="date" type="string">
+  Encounter date in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  Chief complaint or reason for the visit.
+</ResponseField>
+
+<ResponseField name="facility_id" type="string">
+  ID of the facility where the encounter occurred.
+</ResponseField>
+
+<ResponseField name="facility" type="string">
+  Human-readable facility name.
+</ResponseField>
+
+<ResponseField name="provider_id" type="string">
+  UUID of the assigned provider.
+</ResponseField>
+
+<ResponseField name="billing_facility" type="string">
+  ID of the billing facility.
+</ResponseField>
+
+<ResponseField name="onset_date" type="string">
+  Onset date for the presenting condition.
+</ResponseField>
+
+<ResponseField name="sensitivity" type="string">
+  Sensitivity level: `normal` or `high`.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  Internal numeric patient ID.
+</ResponseField>
+
+<ResponseField name="puuid" type="string">
+  Patient UUID that owns this encounter.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "validationErrors": [],
+  "internalErrors": [],
+  "data": {
+    "id": "1",
+    "uuid": "a84fb9a3-1234-4567-89ab-cdef01234567",
+    "date": "2024-02-15",
+    "reason": "Annual physical examination",
+    "facility_id": "1",
+    "facility": "Your Clinic Name",
+    "provider_id": "b1c2d3e4-5678-90ab-cdef-112233445566",
+    "billing_facility": "1",
+    "onset_date": null,
+    "sensitivity": "normal",
+    "pid": "1",
+    "puuid": "90cde167-7b9b-4ed1-bd55-533925cb2605"
+  }
+}
+```
+
+## Sub-resources
+
+Encounters have additional sub-resources you can manage through nested endpoints:
+
+| Sub-resource | Path pattern | Description |
+|---|---|---|
+| Vitals | `/encounter/{euuid}/vital` | Patient vitals recorded during the visit |
+| SOAP notes | `/encounter/{euuid}/soap_note` | Subjective, Objective, Assessment, Plan notes |
+
+## Required scopes
+
+| Operation | Required scope |
+|---|---|
+| List / get encounters | `user/encounter.rs` |
+| Create an encounter | `user/encounter.c` |
+| Update an encounter | `user/encounter.u` |
+
+<Tip>
+  After creating an encounter, use the vitals endpoints (`POST /apis/default/api/patient/{puuid}/encounter/{euuid}/vital`) to record measurements taken during the visit.
+</Tip>
